@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block content %}
+{% if offline %}
+<div class="alert alert-error">{{ t('api_down') }}</div>
+{% else %}
+<div class="card" style="margin-bottom:16px; padding:10px 14px">
+  <div class="langs" style="width:max-content">
+    <a href="#" id="mode-auto" class="active" onclick="setMode('auto'); return false;">{{ t('mode_auto') }}</a>
+    <a href="#" id="mode-in" onclick="setMode('in'); return false;">{{ t('direction_in') }}</a>
+    <a href="#" id="mode-out" onclick="setMode('out'); return false;">{{ t('direction_out') }}</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">{{ t('today') }}</h2>
+  {% if me.today %}
+    <table class="table">
+      <tbody>
+      {% for s in me.today %}
+        <tr>
+          <td>{{ s.check_in[:5] if s.check_in else '…' }}</td>
+          <td>→</td>
+          <td>{{ s.check_out[:5] if s.check_out else '…' }}</td>
+          <td class="muted">{{ s.worked }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">{{ t('not_checked_in') }}</p>
+  {% endif %}
+  <a class="btn btn-primary btn-block" style="font-size:18px; padding:16px; margin-top:10px" href="/face">{{ t('punch_with_face') }}</a>
+  <button class="btn btn-block" style="font-size:16px; padding:14px; margin-top:10px" onclick="punchFingerprint()">{{ t('punch_with_fingerprint') }}</button>
+  <a class="btn btn-block" style="font-size:16px; padding:14px; margin-top:10px" href="/scan">{{ t('scan_badge') }}</a>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2 style="margin-top:0">{{ t('punch') }}</h2>
+  <div class="method-pills" style="margin-bottom:10px">
+    <a href="#" id="method-face" onclick="setPunchMethod('face'); return false;">{{ t('face') }}</a>
+    <a href="#" id="method-pin" class="active" onclick="setPunchMethod('pin'); return false;">PIN</a>
+  </div>
+  <div class="langs" style="margin-bottom:12px; width:max-content">
+    <a href="#" id="mode-auto" class="active" onclick="setMode('auto'); return false;">{{ t('mode_auto') }}</a>
+    <a href="#" id="mode-in" onclick="setMode('in'); return false;">{{ t('direction_in') }}</a>
+    <a href="#" id="mode-out" onclick="setMode('out'); return false;">{{ t('direction_out') }}</a>
+  </div>
+  <div id="pin-box" class="form">
+    <label>{{ t('pin') }}<input id="pin-code" type="password" inputmode="numeric" autocomplete="off"></label>
+    <button class="btn btn-primary" onclick="pinPunch()">{{ t('punch') }}</button>
+  </div>
+  <div id="face-box" style="display:none">
+    <a class="btn btn-primary btn-block" style="font-size:16px; padding:14px" href="/face">{{ t('punch_with_face') }}</a>
+  </div>
+  <p class="muted" id="pin-status"></p>
+</div>
+{% endif %}
+<script>
+var QUEUE_KEY = 'vexel-punch-queue';
+function readQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (e) { return []; } }
+function writeQueue(q) { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); }
+var punchMode = 'auto';
+function setPunchMethod(method) {
+  ['face', 'pin'].forEach(function (m) {
+    document.getElementById('method-' + m).classList.toggle('active', m === method);
+  });
+  document.getElementById('pin-box').style.display = method === 'pin' ? '' : 'none';
+  document.getElementById('face-box').style.display = method === 'face' ? '' : 'none';
+}
+function setMode(mode) {
+  punchMode = mode;
+  localStorage.setItem('vexel-punch-mode', mode);
+  ['auto', 'in', 'out'].forEach(function (m) {
+    document.getElementById('mode-' + m).classList.toggle('active', m === mode);
+  });
+}
+async function pinPunch() {
+  var status = document.getElementById('pin-status');
+  var pin = document.getElementById('pin-code').value;
+  try {
+    var r = await fetch('/pin/punch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: pin, mode: punchMode }) });
+    var d = await r.json();
+    if (r.ok) {
+      if (status) status.textContent = (d.name || d.employee || '') + ' · ' + (d.direction || '');
+      document.getElementById('pin-code').value = '';
+      setTimeout(function () { location.reload(); }, 800);
+      return;
+    }
+    if (status) status.textContent = (d.employee ? d.employee + ': ' : '') + (d.error || 'error');
+    document.getElementById('pin-code').value = '';
+  } catch (e) {
+    if (status) status.textContent = '{{ t('api_down') }}';
+  }
+}
+function b64urlToBuf(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  var pad = '='.repeat((4 - (s.length % 4)) % 4);
+  var raw = atob(s + pad);
+  var buf = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
+  return buf.buffer;
+}
+function bufToB64url(buf) {
+  var bytes = new Uint8Array(buf);
+  var str = '';
+  for (var i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
+  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function punchFingerprint() {
+  if (!window.PublicKeyCredential) { alert('{{ t("webauthn_unsupported") }}'); return; }
+  var r = await fetch('/webauthn/login/options', { method: 'POST' });
+  var res = await r.json();
+  if (!r.ok) {
+    alert(res.error === 'no_credentials' ? '{{ t("no_credentials") }}' : (res.error || 'error'));
+    return;
+  }
+  var pk = res.options;
+  pk.challenge = b64urlToBuf(pk.challenge);
+  (pk.allowCredentials || []).forEach(function (c) { c.id = b64urlToBuf(c.id); });
+  try {
+    var cred = await navigator.credentials.get({ publicKey: pk });
+    var payload = {
+      origin: location.origin,
+      challenge_token: res.challenge_token,
+      mode: localStorage.getItem('vexel-punch-mode') || 'auto',
+      credential: {
+        id: cred.id, rawId: bufToB64url(cred.rawId), type: cred.type,
+        response: {
+          clientDataJSON: bufToB64url(cred.response.clientDataJSON),
+          authenticatorData: bufToB64url(cred.response.authenticatorData),
+          signature: bufToB64url(cred.response.signature),
+          userHandle: cred.response.userHandle ? bufToB64url(cred.response.userHandle) : null
+        }
+      }
+    };
+    var v = await fetch('/webauthn/login/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    var vd = await v.json();
+    if (v.ok) { location.reload(); } else { alert(vd.error || 'error'); }
+  } catch (e) { alert(String(e)); }
+}
+async function flush() {
+  var q = readQueue();
+  if (!q.length) return;
+  var rest = [];
+  for (var i = 0; i < q.length; i++) {
+    try {
+      var r = await fetch('/punch/' + q[i].direction, { method: 'POST' });
+      if (!r.ok && r.status !== 409) rest.push(q[i]);
+    } catch (e) { rest.push(q[i]); }
+  }
+  writeQueue(rest);
+  if (!rest.length) location.reload();
+}
+window.addEventListener('load', function () {
+  var savedMode = localStorage.getItem('vexel-punch-mode');
+  if (savedMode) setMode(savedMode);
+  flush();
+});
+</script>
+{% endblock %}

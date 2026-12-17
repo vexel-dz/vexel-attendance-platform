@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('notifications') }}</h1>
+<div class="card">
+  {% if rows %}
+    {% for n in rows %}
+      <div style="padding:8px 0; border-bottom:1px solid var(--line)">
+        <small class="muted">{{ n.at.strftime('%Y-%m-%d %H:%M') }}</small>
+        <div>{% if n.link %}<a href="{{ n.link }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted">{{ t('no_notifications') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

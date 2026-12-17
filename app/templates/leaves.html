@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('my_leaves') }}</h1>
+{% if balance is defined and entitlement %}
+<div class="stat-grid">
+  <div class="card stat"><span class="stat-num">{{ balance }}</span><span class="stat-label">{{ t('leave_balance') }}</span></div>
+  <div class="card stat"><span class="stat-num">{{ used }}</span><span class="stat-label">{{ t('used_days') }}</span></div>
+  <div class="card stat"><span class="stat-num">{{ entitlement }}</span><span class="stat-label">{{ t('entitlement') }}</span></div>
+</div>
+{% if by_type is defined %}
+<p>
+  {% for k, v in by_type.items() %}<span class="badge" style="margin-inline-end:6px">{{ t('leave_' ~ k) }}: {{ v }}</span>{% endfor %}
+</p>
+{% endif %}
+{% endif %}
+<div class="two-col">
+  <div class="card">
+    <h2 style="margin-top:0">{{ t('request_leave') }}</h2>
+    {% if error %}<div class="alert alert-error">{{ t(error) }}</div>{% endif %}
+    <form method="post" action="/leaves" class="form">
+      <label>{{ t('leave_type') }}
+        <select name="leave_type">
+          <option value="vacation">{{ t('leave_vacation') }}</option>
+          <option value="sick">{{ t('leave_sick') }}</option>
+          <option value="unpaid">{{ t('leave_unpaid') }}</option>
+          <option value="other">{{ t('leave_other') }}</option>
+        </select>
+      </label>
+      <div class="row2">
+        <label>{{ t('leave_from') }}<input type="date" name="date_from" required></label>
+        <label>{{ t('leave_to') }}<input type="date" name="date_to" required></label>
+      </div>
+      <label>{{ t('reason') }}<input name="reason"></label>
+      <button class="btn btn-primary">{{ t('request_leave') }}</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">{{ t('leave_status') }}</h2>
+    <table class="table">
+      <thead><tr><th>{{ t('leave_type') }}</th><th>{{ t('period') }}</th><th>{{ t('days_count') }}</th><th>{{ t('leave_status') }}</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ t('leave_' ~ r.leave_type) }}</td>
+          <td>{{ r.date_from }} → {{ r.date_to }}</td>
+          <td>{{ r.days }}</td>
+          <td><span class="badge badge-{{ r.status }}">{{ t('status_' ~ r.status) }}</span></td>
+        </tr>
+        {% endfor %}
+        {% if not rows %}<tr><td colspan="4" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

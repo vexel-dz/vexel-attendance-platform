@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('reports_statements') }}</h1>
+<div class="card">
+  <form method="get" action="/admin/reports" class="form">
+    <div class="row3">
+      <label>{{ t('select_employee') }}
+        <select name="employee_id" required>
+          <option value="" disabled {{ 'selected' if not employee_id }}>…</option>
+          {% for e in employees %}<option value="{{ e.id }}" {{ 'selected' if employee_id and employee_id == e.id }}>{{ e.code }} · {{ e.full_name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>{{ t('period_from') }}<input type="date" name="dfrom" required value="{{ dfrom or '' }}"></label>
+      <label>{{ t('period_to') }}<input type="date" name="dto" required value="{{ dto or '' }}"></label>
+    </div>
+    <button class="btn btn-primary">{{ t('generate') }}</button>
+  </form>
+  <p style="margin:14px 0 0"><a class="btn btn-ghost" href="/admin/payroll">{{ t('payroll_export') }}</a></p>
+</div>
+
+{% if rows is not none %}
+<div class="card" style="margin-top:18px">
+  <div class="report-head">
+    <div>
+      <h2 style="margin:0">{{ employee.full_name }} <small class="muted">({{ employee.code }})</small></h2>
+      <p class="muted" style="margin:4px 0 0">{{ dfrom }} → {{ dto }}</p>
+    </div>
+    <div class="report-total">
+      <span class="stat-num">{{ total }}</span>
+      <span class="stat-label">{{ t('total_hours') }}</span>
+      <span class="muted">{{ t('late') }}: {{ totals_fmt.late }} · {{ t('overtime') }}: {{ totals_fmt.overtime }}</span>
+      <span class="muted">{{ t('expected') }}: {{ expected }} · {{ t('difference') }}: {{ diff }}</span>
+      <div>
+        <a class="btn btn-primary" href="/admin/reports/pdf?employee_id={{ employee.id }}&dfrom={{ dfrom }}&dto={{ dto }}">{{ t('download_pdf') }}</a>
+        <a class="btn btn-ghost" href="/admin/reports/csv?employee_id={{ employee.id }}&dfrom={{ dfrom }}&dto={{ dto }}">{{ t('export_csv') }}</a>
+        <a class="btn btn-ghost" href="/admin/payroll/pdf?employee_id={{ employee.id }}&dfrom={{ dfrom }}&dto={{ dto }}">{{ t('payslip_pdf') }}</a>
+      </div>
+    </div>
+  </div>
+  <table class="table">
+    <thead><tr><th>{{ t('date') }}</th><th>{{ t('check_in') }}</th><th>{{ t('check_out') }}</th><th>{{ t('hours_short') }}</th><th>{{ t('late') }}</th><th>{{ t('overtime') }}</th><th>{{ t('note') }}</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.work_date }}</td>
+        <td>{{ r.check_in|hhmm }}</td>
+        <td>{{ r.check_out|hhmm }}</td>
+        <td>{{ r|hours }}</td>
+        <td>{{ r|late_hours }}</td>
+        <td>{{ r|overtime_hours }}</td>
+        <td>{{ r.note or '' }}</td>
+      </tr>
+      {% endfor %}
+      {% if not rows %}<tr><td colspan="7" class="muted">{{ t('no_results') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

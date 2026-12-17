@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('manual_attendance') }}</h1>
+{% if saved %}<div class="alert alert-ok">{{ t('saved_ok') }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ t(error) }}</div>{% endif %}
+<div class="card">
+  <form method="post" action="/admin/attendance" class="form">
+    <div class="row3">
+      <label>{{ t('select_employee') }}
+        <select name="employee_id" id="employee-select" required>
+          <option value="" disabled selected>…</option>
+          {% for e in employees %}<option value="{{ e.id }}">{{ e.code }} · {{ e.full_name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>{{ t('date') }}<input type="date" name="work_date" required value="{{ today }}"></label>
+      <label>{{ t('check_in') }}<input type="time" name="check_in"></label>
+      <label>{{ t('check_out') }}<input type="time" name="check_out"></label>
+    </div>
+    <p class="muted" style="font-size:13px;margin:0">{{ t('biometrics_hint') }} <a href="/kiosk">{{ t('kiosk_title') }}</a> · <a href="/admin/devices">{{ t('devices') }}</a></p>
+    <label>{{ t('note') }}<input name="note"></label>
+    <button class="btn btn-primary">{{ t('save') }}</button>
+  </form>
+</div>
+
+<h2>{{ t('recent_entries') }}</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>{{ t('date') }}</th><th>{{ t('employee') }}</th><th>{{ t('check_in') }}</th><th>{{ t('check_out') }}</th><th>{{ t('hours_short') }}</th><th>{{ t('source') }}</th><th>{{ t('note') }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.work_date }}</td>
+        <td>{{ r.employee.code }} · {{ r.employee.full_name }}</td>
+        <td>{{ r.check_in|hhmm }}</td>
+        <td>{{ r.check_out|hhmm }}</td>
+        <td>{{ r|hours }}</td>
+        <td><span class="badge">{{ t('source_' ~ r.source) }}</span></td>
+        <td>{{ r.note or '' }}</td>
+      </tr>
+    {% endfor %}
+    {% if not rows %}<tr><td colspan="7" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</div>
+<script src="/static/js/app.js"></script>
+{% endblock %}

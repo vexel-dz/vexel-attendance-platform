@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t('app_name') }} · Vexel Soft</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#0a0e1a">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/theme.js"></script>
+</head>
+<body>
+<div class="container" style="padding-top:18px; padding-bottom:0; max-width:640px">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap">
+    <a class="brand" href="/" style="text-decoration:none">
+      <img src="/static/logo-mark.svg" alt="" height="30">
+      <span class="brand-name">VEXEL <b>SOFT</b></span>
+    </a>
+    <div style="display:flex; gap:8px; align-items:center">
+      <div class="langs">
+        <a href="/lang/fr" class="{{ 'active' if lang == 'fr' else '' }}">FR</a>
+        <a href="/lang/en" class="{{ 'active' if lang == 'en' else '' }}">EN</a>
+        <a href="/lang/ar" class="{{ 'active' if lang == 'ar' else '' }}">AR</a>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="toggleTheme()" aria-label="theme">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      {% if request.session.get('token') %}
+      <a class="btn btn-ghost btn-sm" href="/logout">{{ t('logout') }}</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+<main class="container" style="padding-top:24px; max-width:640px">
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <span>VEXEL SOFT ©</span>
+  <span>{{ t('footer_rights') }}</span>
+</footer>
+</body>
+</html>

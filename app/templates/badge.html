@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('badge') }}</h1>
+<div class="badge-card card">
+  <div class="badge-brand"><img src="/static/logo-mark.svg" alt="" height="26"> VEXEL <b>SOFT</b></div>
+  <div class="badge-qr">{{ qr|safe }}</div>
+  <div class="badge-name">{{ employee.full_name }}</div>
+  <div class="badge-code">{{ employee.code }}{% if employee.position %} · {{ employee.position }}{% endif %}</div>
+</div>
+<p><button class="btn btn-primary" onclick="window.print()">{{ t('print_badge') }}</button></p>
+{% endblock %}

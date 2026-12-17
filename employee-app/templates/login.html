@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="padding:28px">
+  <div class="auth-brand">
+    <img src="/static/logo-mark.svg" alt="Vexel Soft">
+    <div class="auth-brand-name">VEXEL <b>SOFT</b></div>
+    <div class="auth-brand-tag">{{ t('tagline') }}</div>
+  </div>
+  <h1 style="text-align:center">{{ t('login_title') }}</h1>
+  {% if error %}<div class="alert alert-error">{{ t(error) }}</div>{% endif %}
+  <form method="post" action="/login" class="form">
+    <label>{{ t('username') }}<input type="text" name="email" required autocomplete="username" placeholder="postmaster"></label>
+    <label>{{ t('password') }}<input type="password" name="password" required autocomplete="current-password"></label>
+    <button class="btn btn-primary btn-block">{{ t('sign_in') }}</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('overtime_approval') }}</h1>
+<div class="card">
+  <form method="get" action="/admin/overtime" class="form">
+    <div class="row2">
+      <label>{{ t('period_from') }}<input type="date" name="dfrom" value="{{ dfrom }}"></label>
+      <label>{{ t('period_to') }}<input type="date" name="dto" value="{{ dto }}"></label>
+    </div>
+    <button class="btn">{{ t('apply') }}</button>
+  </form>
+</div>
+<div class="stat-grid" style="margin-top:14px">
+  <div class="card stat"><span class="stat-num">{{ totals.pending }}</span><span class="stat-label">{{ t('status_pending') }}</span></div>
+  <div class="card stat"><span class="stat-num">{{ totals.approved }}</span><span class="stat-label">{{ t('status_approved') }}</span></div>
+  <div class="card stat"><span class="stat-num">{{ totals.rejected }}</span><span class="stat-label">{{ t('status_rejected') }}</span></div>
+</div>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>{{ t('date') }}</th><th>{{ t('employee') }}</th><th>{{ t('check_out') }}</th><th>{{ t('overtime') }}</th><th>{{ t('leave_status') }}</th><th>{{ t('actions') }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.work_date }}</td>
+        <td>{{ r.employee.code }} · {{ r.employee.full_name }}</td>
+        <td>{{ r.check_out|hhmm }}</td>
+        <td>{{ r|overtime_hours }}</td>
+        <td><span class="badge badge-{{ r.overtime_status }}">{{ t('status_' ~ r.overtime_status) }}</span></td>
+        <td>
+          <form method="post" action="/admin/overtime/{{ r.id }}/approve" style="display:inline"><button class="btn btn-sm" style="color:var(--ok)">{{ t('approve') }}</button></form>
+          <form method="post" action="/admin/overtime/{{ r.id }}/reject" style="display:inline"><button class="btn btn-danger btn-sm">{{ t('reject') }}</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    {% if not rows %}<tr><td colspan="6" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('manage_employees') }}</h1>
+{% if error %}<div class="alert alert-error">{{ t(error) }}</div>{% endif %}
+<div class="two-col">
+  <div class="card">
+    <h2 style="margin-top:0">{{ t('add_employee') }}</h2>
+    <form method="post" action="/admin/employees" class="form">
+      <div class="row2">
+        <label>{{ t('first_name') }}<input name="first_name" required></label>
+        <label>{{ t('last_name') }}<input name="last_name" required></label>
+      </div>
+      <label>{{ t('email') }}<input type="email" name="email" required></label>
+      <label>{{ t('password') }}<small class="muted">{{ t('account_hint') }}</small>
+        <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <div class="row2">
+        <label>{{ t('position') }}<input name="position"></label>
+        <label>{{ t('department') }}<input name="department"></label>
+      </div>
+      <div class="row2">
+        <label>{{ t('hire_date') }}<input type="date" name="hire_date"></label>
+        <label>{{ t('pin') }}<small class="muted">{{ t('pin_hint') }}</small>
+          <input name="pin" type="password" inputmode="numeric" pattern="\d{4,6}" placeholder="••••"></label>
+      </div>
+      <label>{{ t('fingerprint_pin') }} <small class="muted">{{ t('optional') }}</small><input name="device_pin" id="device-pin" placeholder="1"></label>
+      <label>{{ t('scan_fingerprint') }}
+        <input id="finger-capture" autocomplete="off" inputmode="numeric" placeholder="{{ t('scan_fingerprint') }} …">
+      </label>
+      <div>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600">{{ t('face') }} · {{ t('scan') }}
+          <video id="face-admin-video" style="width:100%;max-width:320px;border-radius:10px;background:#000" muted playsinline></video>
+        </label>
+        <div class="langs" style="margin-top:8px; width:max-content">
+          <a href="#" data-camera="user" data-video="face-admin-video">{{ t('camera_front') }}</a>
+          <a href="#" data-camera="environment" data-video="face-admin-video">{{ t('camera_back') }}</a>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:8px">
+          <button type="button" id="face-admin-capture" class="btn btn-sm"
+                  data-msg-scanning="{{ t('scanning') }}" data-msg-ok="{{ t('scan_ok') }}" data-msg-failed="{{ t('scan_failed') }}">{{ t('scan') }}</button>
+          <span class="muted" id="face-admin-status" style="font-size:13px"></span>
+        </div>
+      </div>
+      <button class="btn btn-primary">{{ t('add_employee') }}</button>
+    </form>
+    <h2>{{ t('import_employees') }}</h2>
+    <form method="post" action="/admin/employees/import" class="form">
+      <label>CSV
+        <textarea name="csv_text" rows="5" placeholder="first_name;last_name;email;position;department;pin
+John;Doe;john@vexel-soft.dz;Dev;IT;1234"></textarea>
+      </label>
+      <button class="btn">{{ t('import_employees') }}</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">{{ t('employee_list') }}</h2>
+    <form method="get" action="/admin/employees" class="form" style="margin-bottom:12px">
+      <label>{{ t('department') }}
+        <select name="dept" onchange="this.form.submit()">
+          <option value="">{{ t('all') }}</option>
+          {% for d in departments %}<option value="{{ d }}" {{ 'selected' if dept == d }}>{{ d }}</option>{% endfor %}
+        </select>
+      </label>
+    </form>
+    {% if employees %}
+    <table class="table">
+      <thead><tr><th>{{ t('code') }}</th><th>{{ t('full_name') }}</th><th>{{ t('position') }}</th><th>{{ t('department') }}</th><th>PIN</th><th>{{ t('face') }}</th><th>{{ t('mode_fingerprint') }}</th><th>{{ t('account') }}</th><th>{{ t('actions') }}</th></tr></thead>
+      <tbody>
+      {% for e in employees %}
+        <tr>
+          <td>{{ e.code }}</td>
+          <td>{{ e.full_name }}{% if e.email %}<br><small class="muted">{{ e.email }}</small>{% endif %}</td>
+          <td>{{ e.position or '–' }}</td>
+          <td>{{ e.department or '–' }}</td>
+          <td>{{ '✓' if e.pin_hash else '–' }}</td>
+          <td>{{ face_counts.get(e.id, 0) }}</td>
+          <td>{{ cred_counts.get(e.id, 0) }}</td>
+          <td>{{ '✓' if e.id in account_ids else '–' }}</td>
+          <td>
+            <a class="btn btn-ghost btn-sm" href="/admin/employees/{{ e.id }}/badge">{{ t('badge') }}</a>
+            <a class="btn btn-ghost btn-sm" style="color:var(--accent)" href="/admin/employees/{{ e.id }}/face">{{ t('face') }}</a>
+            <a class="btn btn-ghost btn-sm" style="color:var(--ok)" href="/admin/employees/{{ e.id }}/fingerprint">{{ t('mode_fingerprint') }}</a>
+            <a class="btn btn-ghost btn-sm" href="/admin/employees/{{ e.id }}/export">{{ t('export_csv') }}</a>
+            <form method="post" action="/admin/employees/{{ e.id }}/delete" style="display:inline" onsubmit="return confirm('{{ t('confirm_remove') }}')">
+              <button class="btn btn-danger btn-sm">{{ t('remove') }}</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">{{ t('no_employees') }}</p>{% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var first = document.querySelector('input[name="first_name"]');
+  var last = document.querySelector('input[name="last_name"]');
+  var email = document.querySelector('input[name="email"]');
+  if (!first || !last || !email) return;
+  var touched = email.value.length > 0;
+  email.addEventListener('input', function () { touched = true; });
+  function slug(v) {
+    return (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+  }
+  function update() {
+    if (touched) return;
+    var f = slug(first.value);
+    var l = slug(last.value);
+    if (!f && !l) { email.value = ''; return; }
+    email.value = (f && l ? f + '.' + l : f || l) + '@{{ domain }}';
+  }
+  first.addEventListener('input', update);
+  last.addEventListener('input', update);
+})();
+
+// Fingerprint dongle (HID): capture the ID it types into the device PIN field.
+(function () {
+  var capture = document.getElementById('finger-capture');
+  var target = document.getElementById('device-pin');
+  if (!capture || !target) return;
+  var buffer = '';
+  capture.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (buffer) {
+        target.value = buffer;
+        capture.value = '';
+        capture.placeholder = '\u2713 ' + buffer;
+      }
+      buffer = '';
+      return;
+    }
+    if (event.key.length === 1) buffer += event.key;
+  });
+  capture.focus();
+})();
+</script>
+<script src="/static/js/app.js"></script>
+{% endblock %}

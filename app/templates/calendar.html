@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="report-head">
+  <h1 style="margin:0">{{ t('calendar') }} · {{ month_label }}</h1>
+  <div class="langs" style="width:max-content">
+    <a href="/admin/calendar?month={{ prev_month }}">←</a>
+    <a href="/admin/calendar">{{ t('today') }}</a>
+    <a href="/admin/calendar?month={{ next_month }}">→</a>
+  </div>
+</div>
+<div class="card">
+  <div class="cal-grid cal-head">
+    {% for d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<div>{{ d }}</div>{% endfor %}
+  </div>
+  <div class="cal-grid">
+    {% for c in cells %}
+    <div class="cal-cell{{ '' if c.in_month else ' cal-out' }}{{ ' cal-holiday' if c.holiday else '' }}">
+      <strong>{{ c.day.day }}</strong>
+      {% if c.holiday %}<div class="cal-holiday-name">{{ c.holiday }}</div>{% endif %}
+      {% for name in c.names %}<div class="cal-name">{{ name }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

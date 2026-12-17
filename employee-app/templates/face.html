@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('punch_with_face') }}</h1>
+<div class="card">
+  <video id="face-video" style="width:100%;border-radius:12px;background:#000" muted playsinline></video>
+  <div class="langs" style="margin-top:8px; width:max-content">
+    <a href="#" data-camera="user" data-video="face-video">{{ t('camera_front') }}</a>
+    <a href="#" data-camera="environment" data-video="face-video">{{ t('camera_back') }}</a>
+  </div>
+  <button id="face-scan" class="btn btn-primary btn-block" style="margin-top:12px; font-size:18px; padding:14px"
+          data-msg-scanning="{{ t('scanning') }}" data-msg-ok="{{ t('scan_ok') }}" data-msg-failed="{{ t('scan_failed') }}">{{ t('scan') }}</button>
+  <p class="muted" id="face-status"></p>
+  <a class="muted" href="/" style="font-size:13px">{{ t('nav_dashboard') }}</a>
+</div>
+<script src="/static/js/app.js"></script>
+<script>
+(function () {
+  var video = document.getElementById('face-video');
+  var button = document.getElementById('face-scan');
+  var status = document.getElementById('face-status');
+  var canvas = document.createElement('canvas');
+  var busy = false;
+  navigator.mediaDevices
+    .getUserMedia({ video: { facingMode: 'user' } })
+    .then(function (stream) { video.srcObject = stream; video.play(); })
+    .catch(function () {});
+  button.addEventListener('click', function () {
+    if (busy || video.readyState < 2) return;
+    busy = true;
+    if (status) status.textContent = button.dataset.msgScanning;
+    var frames = [];
+    var timer = setInterval(function () {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      frames.push(canvas.toDataURL('image/jpeg', 0.75));
+      if (frames.length < 5) return;
+      clearInterval(timer);
+      fetch('/face/punch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ images: frames, mode: localStorage.getItem('vexel-punch-mode') || 'auto' }),
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          busy = false;
+          if (res.ok) {
+            if (status) status.textContent = button.dataset.msgOk;
+            location.href = '/';
+          } else if (status) {
+            status.textContent = (res.d.employee ? res.d.employee + ': ' : '') + (res.d.error || '') + (res.d.distance ? ' (' + res.d.distance + ')' : '');
+          }
+        })
+        .catch(function () {
+          busy = false;
+          if (status) status.textContent = button.dataset.msgFailed;
+        });
+    }, 450);
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('nav_my_attendance') }}</h1>
+<div class="card">
+  <form method="get" action="/my-attendance" class="form">
+    <div class="row2">
+      <label>{{ t('period_from') }}<input type="date" name="dfrom" value="{{ dfrom or '' }}"></label>
+      <label>{{ t('period_to') }}<input type="date" name="dto" value="{{ dto or '' }}"></label>
+    </div>
+    <button class="btn btn-primary">{{ t('apply') }}</button>
+  </form>
+</div>
+<div class="card" style="margin-top:18px">
+  <p><strong>{{ t('total_period') }}: {{ total }}</strong> · {{ t('late') }}: {{ total_late }} · {{ t('overtime') }}: {{ total_overtime }}</p>
+  <form method="get" action="/my-attendance/pdf" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin:10px 0">
+    <label style="display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:600">{{ t('period_from') }}
+      <input type="date" name="dfrom" value="{{ dfrom or '' }}" style="min-width:150px">
+    </label>
+    <label style="display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:600">{{ t('period_to') }}
+      <input type="date" name="dto" value="{{ dto or '' }}" style="min-width:150px">
+    </label>
+    <button class="btn btn-primary btn-sm">{{ t('download_pdf') }}</button>
+  </form>
+  <table class="table">
+    <thead><tr><th>{{ t('date') }}</th><th>{{ t('check_in') }}</th><th>{{ t('check_out') }}</th><th>{{ t('hours_short') }}</th><th>{{ t('late') }}</th><th>{{ t('overtime') }}</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr><td>{{ r.work_date }}</td><td>{{ r.check_in|hhmm }}</td><td>{{ r.check_out|hhmm }}</td><td>{{ r|hours }}</td><td>{{ r|late_hours }}</td><td>{{ r|overtime_hours }}</td></tr>
+      {% endfor %}
+      {% if not rows %}<tr><td colspan="6" class="muted">{{ t('no_results') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

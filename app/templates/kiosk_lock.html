@@ -1,0 +1,16 @@
+{% extends "base_kiosk.html" %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <div class="auth-brand">
+      <img src="/static/logo-mark.svg" alt="Vexel Soft">
+      <div class="auth-brand-name">VEXEL <b>SOFT</b></div>
+    </div>
+    <h1>{{ t('kiosk_locked') }}</h1>
+    <form method="post" action="/kiosk/unlock" class="form">
+      <label>{{ t('password') }}<input type="password" name="password" autofocus required autocomplete="current-password"></label>
+      <button class="btn btn-primary btn-block">{{ t('unlock') }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

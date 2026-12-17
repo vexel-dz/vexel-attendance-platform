@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('holidays') }}</h1>
+<div class="two-col">
+  <div class="card">
+    <form method="post" action="/admin/holidays" class="form">
+      <label>{{ t('date') }}<input type="date" name="day" required></label>
+      <label>{{ t('holiday_name') }}<input name="name" required></label>
+      <button class="btn btn-primary">{{ t('add_holiday') }}</button>
+    </form>
+  </div>
+  <div class="card">
+    <table class="table">
+      <thead><tr><th>{{ t('date') }}</th><th>{{ t('holiday_name') }}</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.day }}</td>
+          <td>{{ r.name }}</td>
+          <td><form method="post" action="/admin/holidays/{{ r.id }}/delete"><button class="btn btn-danger btn-sm">{{ t('remove') }}</button></form></td>
+        </tr>
+      {% endfor %}
+      {% if not rows %}<tr><td colspan="3" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

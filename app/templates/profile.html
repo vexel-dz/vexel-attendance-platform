@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('profile') }}</h1>
+<div class="two-col">
+  <div class="card">
+    <h2 style="margin-top:0">{{ user.email }}</h2>
+    <p class="muted">{{ user.role }}{% if user.employee %} · {{ user.employee.code }} · {{ user.employee.full_name }}{% endif %}</p>
+    <p class="muted">{{ t('lang') }}: {{ lang|upper }}</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">{{ t('change_password') }}</h2>
+    {% if changed %}<div class="alert alert-ok">{{ t('password_changed') }}</div>{% endif %}
+    {% if error %}<div class="alert alert-error">{{ t(error) }}</div>{% endif %}
+    <form method="post" action="/profile/password" class="form">
+      <label>{{ t('current_password') }}<input type="password" name="current" required></label>
+      <label>{{ t('new_password') }}<input type="password" name="new" required minlength="8"></label>
+      <button class="btn btn-primary">{{ t('update_password') }}</button>
+    </form>
+    {% if pin_changed %}<div class="alert alert-ok">{{ t('pin_updated') }}</div>{% endif %}
+    <h2>{{ t('pin') }}</h2>
+    <form method="post" action="/profile/pin" class="form">
+      <label>{{ t('current_password') }}<input type="password" name="current" required></label>
+      <label>{{ t('pin') }}<small class="muted">{{ t('pin_hint') }}</small>
+        <input type="password" name="pin" inputmode="numeric" pattern="\d{4,6}" required></label>
+      <button class="btn">{{ t('pin') }}</button>
+    </form>
+    <h2>{{ t('two_factor') }}</h2>
+    {% if totp_enabled %}
+      <p class="muted">{{ t('two_factor_enabled') }}</p>
+      <form method="post" action="/profile/2fa/disable" class="form">
+        <label>{{ t('confirm_password') }}<input type="password" name="password" required></label>
+        <button class="btn btn-danger">{{ t('disable_2fa') }}</button>
+      </form>
+    {% else %}
+      <p class="muted">{{ t('two_factor_disabled') }}</p>
+      <form method="post" action="/profile/2fa/setup"><button class="btn">{{ t('enable_2fa') }}</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

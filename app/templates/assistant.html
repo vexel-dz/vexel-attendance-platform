@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('assistant') }}</h1>
+<div class="card">
+  <form method="get" action="/admin/assistant" class="form">
+    <label>{{ t('ask_question') }}
+      <input name="q" value="{{ q or '' }}" placeholder="{{ t('ask_placeholder') }}" autofocus>
+    </label>
+    <button class="btn btn-primary">{{ t('ask') }}</button>
+  </form>
+</div>
+{% if answer %}
+<div class="card" style="margin-top:14px">
+  <h2 style="margin-top:0">{{ answer.title }}</h2>
+  <ul style="margin:0; padding-inline-start:18px">
+    {% for line in answer.lines %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

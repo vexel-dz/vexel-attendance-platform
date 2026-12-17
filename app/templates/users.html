@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('user_management') }}</h1>
+<div class="card">
+<table class="table">
+  <thead><tr><th>{{ t('username') }}</th><th>{{ t('employee') }}</th><th>{{ t('role') }}</th><th>{{ t('actions') }}</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.email }}{% if not u.is_active %}<br><span class="badge badge-rejected">{{ t('inactive') }}</span>{% endif %}</td>
+      <td>{% if u.employee %}{{ u.employee.code }} · {{ u.employee.full_name }}{% else %}–{% endif %}</td>
+      <td>
+        <form method="post" action="/admin/users/{{ u.id }}/role" style="display:flex;gap:6px">
+          <select name="role" style="max-width:190px">
+            {% for r in roles %}<option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ t('role_' ~ r) }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm">{{ t('save') }}</button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/admin/users/{{ u.id }}/active">
+          <button class="btn btn-sm {{ 'btn-danger' if u.is_active else '' }}">{{ t('deactivate') if u.is_active else t('activate') }}</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  {% if not users %}<tr><td colspan="4" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t('app_name') }}{% endblock %} · Vexel Soft</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/theme.js"></script>
+</head>
+<body>
+{% if user %}
+<header class="topbar">
+  <a class="brand" href="/">
+    <img src="/static/logo-mark.svg" alt="" height="42">
+    <span class="brand-name">VEXEL <b>SOFT</b></span>
+  </a>
+  <nav class="mainnav">
+    <a href="/">{{ t('nav_dashboard') }}</a>
+    {% if user.role in ['postmaster', 'manager'] %}
+      {% if user.role == 'postmaster' %}<a href="/admin/employees">{{ t('nav_employees') }}</a>{% endif %}
+      <a href="/admin/attendance">{{ t('nav_attendance') }}</a>
+      <a href="/admin/reports">{{ t('nav_reports') }}</a>
+      <a href="/admin/leaves">{{ t('nav_leaves') }}</a>
+      <a href="/kiosk">{{ t('nav_terminal') }}</a>
+    {% else %}
+      <a href="/my-attendance">{{ t('nav_my_attendance') }}</a>
+      <a href="/leaves">{{ t('nav_leaves') }}</a>
+      <a href="/badge">{{ t('nav_badge') }}</a>
+    {% endif %}
+    <a href="{{ webmail_url }}" target="_blank" rel="noopener">{{ t('nav_webmail') }}</a>
+    {% if user.role in ['postmaster', 'manager'] %}
+      <a href="{{ netdata_url }}" target="_blank" rel="noopener">{{ t('nav_monitoring') }}</a>
+    {% endif %}
+  </nav>
+  <div class="topbar-right">
+    <div class="langs">
+      {% for l in langs %}<a href="/lang/{{ l }}" class="{{ 'active' if l == lang else '' }}">{{ l|upper }}</a>{% endfor %}
+    </div>
+    <a class="whoami" href="/notifications">{{ t('notifications') }}{% if unread_count %} ({{ unread_count }}){% endif %}</a>
+    <a class="whoami" href="/profile">{{ user.email }}</a>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="toggleTheme()" aria-label="theme">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <form action="/logout" method="post"><button class="btn btn-ghost btn-sm">{{ t('logout') }}</button></form>
+  </div>
+</header>
+{% endif %}
+<main class="container">
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <span>VEXEL SOFT © {{ year }}</span>
+  <span style="display:inline-flex; gap:10px; align-items:center">
+    <span>{{ t('footer_rights') }}</span>
+    {% if not user %}
+    <button type="button" class="btn btn-ghost btn-sm" onclick="toggleTheme()" aria-label="theme">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>
+    </button>
+    {% endif %}
+  </span>
+</footer>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  }
+</script>
+</body>
+</html>

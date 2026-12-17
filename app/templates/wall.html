@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="report-head">
+  <h1 style="margin:0">{{ t('wall_title') }}</h1>
+  <span class="badge" id="wall-at">–</span>
+</div>
+<div class="stat-grid">
+  <div class="card stat"><span class="stat-num" data-k="in">–</span><span class="stat-label">{{ t('wall_in') }}</span></div>
+  <div class="card stat"><span class="stat-num" data-k="out">–</span><span class="stat-label">{{ t('wall_out') }}</span></div>
+  <div class="card stat"><span class="stat-num" data-k="leave">–</span><span class="stat-label">{{ t('wall_leave') }}</span></div>
+  <div class="card stat"><span class="stat-num" data-k="absent">–</span><span class="stat-label">{{ t('wall_absent') }}</span></div>
+</div>
+<div class="menu-grid" id="wall-grid"></div>
+<script>
+(function () {
+  function render(data) {
+    var grid = document.getElementById('wall-grid');
+    grid.innerHTML = '';
+    document.querySelectorAll('[data-k]').forEach(function (el) {
+      el.textContent = data.summary[el.getAttribute('data-k')] || 0;
+    });
+    document.getElementById('wall-at').textContent = data.at;
+    data.items.forEach(function (it) {
+      var card = document.createElement('div');
+      card.className = 'card wall-card wall-' + it.status;
+      card.innerHTML =
+        '<strong>' + it.name + '</strong>' +
+        '<span class="muted">' + it.code + '</span>' +
+        '<span class="badge">' + it.status.toUpperCase() + '</span>' +
+        '<span class="muted">' + (it.check_in || '--:--') + ' → ' + (it.check_out || '--:--') + '</span>';
+      grid.appendChild(card);
+    });
+  }
+  function poll() {
+    fetch('/api/v1/wall')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d) render(d); })
+      .catch(function () {})
+      .then(function () { setTimeout(poll, 5000); });
+  }
+  poll();
+})();
+</script>
+{% endblock %}

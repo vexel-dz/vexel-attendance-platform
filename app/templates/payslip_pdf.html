@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  body { font-family: "Noto Sans", "DejaVu Sans", "Noto Sans Arabic", sans-serif; font-size: 10.5pt; color: #111827; }
+  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #2563eb; padding-bottom: 8px; }
+  .brand { font-size: 17pt; font-weight: 800; letter-spacing: .04em; color: #0b1220; }
+  .brand b { color: #2563eb; }
+  .tagline { font-size: 7.5pt; letter-spacing: .25em; color: #6b7280; text-transform: uppercase; }
+  h1 { font-size: 14pt; margin: 16px 0 6px; }
+  .meta { color: #4b5563; margin: 2px 0; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .box { border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 12px; min-width: 150px; }
+  .box .k { font-size: 8pt; color: #6b7280; text-transform: uppercase; letter-spacing: .06em; }
+  .box .v { font-size: 12pt; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 9.5pt; }
+  th, td { border: 1px solid #d1d5db; padding: 5px 7px; text-align: left; }
+  [dir="rtl"] th, [dir="rtl"] td { text-align: right; }
+  th { background: #eff6ff; color: #1e3a8a; }
+  .sign { margin-top: 40px; display: flex; justify-content: space-between; }
+  .sign div { width: 45%; border-top: 1px solid #9ca3af; padding-top: 6px; color: #4b5563; font-size: 9pt; }
+  .foot { position: fixed; bottom: -10mm; left: 0; right: 0; text-align: center; font-size: 7.5pt; color: #9ca3af; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <div class="brand">VEXEL <b>SOFT</b></div>
+      <div class="tagline">Software Solutions</div>
+    </div>
+    <div class="meta">{{ t('payslip_pdf') }}</div>
+  </div>
+  <h1>{{ t('payslip_pdf') }}</h1>
+  <p class="meta"><strong>{{ employee.full_name }}</strong> ({{ employee.code }}){% if employee.position %} · {{ employee.position }}{% endif %}{% if employee.department %} · {{ employee.department }}{% endif %}</p>
+  <p class="meta">{{ t('period') }}: {{ dfrom }} → {{ dto }} · {{ t('generated_on') }}: {{ generated.strftime('%Y-%m-%d %H:%M') }}</p>
+
+  <div class="grid">
+    <div class="box"><div class="k">{{ t('days_count') }}</div><div class="v">{{ days }}</div></div>
+    <div class="box"><div class="k">{{ t('total_hours') }}</div><div class="v">{{ worked }}</div></div>
+    <div class="box"><div class="k">{{ t('expected') }}</div><div class="v">{{ expected }}</div></div>
+    <div class="box"><div class="k">{{ t('difference') }}</div><div class="v">{{ difference }}</div></div>
+    <div class="box"><div class="k">{{ t('late') }}</div><div class="v">{{ late }}</div></div>
+    <div class="box"><div class="k">{{ t('overtime') }} ({{ t('approve') }})</div><div class="v">{{ overtime_approved }} / {{ overtime }}</div></div>
+    <div class="box"><div class="k">{{ t('days_count') }} {{ t('nav_leaves') }}</div><div class="v">{{ leave_days }}</div></div>
+  </div>
+
+  <table>
+    <thead><tr><th>{{ t('date') }}</th><th>{{ t('check_in') }}</th><th>{{ t('check_out') }}</th><th>{{ t('hours_short') }}</th><th>{{ t('late') }}</th><th>{{ t('overtime') }}</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr><td>{{ r.work_date }}</td><td>{{ r.check_in|hhmm }}</td><td>{{ r.check_out|hhmm }}</td><td>{{ r|hours }}</td><td>{{ r|late_hours }}</td><td>{{ r|overtime_hours }}</td></tr>
+      {% endfor %}
+      {% if not rows %}<tr><td colspan="6">{{ t('no_results') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+
+  <div class="sign">
+    <div>{{ t('postmaster_signature') }}</div>
+    <div>{{ t('date') }}: ____ / ____ / ________</div>
+  </div>
+  <div class="foot">VEXEL SOFT · Software Solutions</div>
+</body>
+</html>

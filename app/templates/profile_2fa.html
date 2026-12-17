@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('two_factor') }}</h1>
+<div class="card" style="max-width:460px">
+  <p>{{ t('scan_with_app') }}</p>
+  <div class="badge-qr" style="margin:16px 0">{{ qr|safe }}</div>
+  <p class="muted" style="letter-spacing:.15em">{{ secret }}</p>
+  {% if error %}<div class="alert alert-error">{{ t(error) }}</div>{% endif %}
+  <form method="post" action="/profile/2fa/enable" class="form">
+    <label>{{ t('code_2fa') }}<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+    <button class="btn btn-primary">{{ t('verify_code') }}</button>
+  </form>
+</div>
+{% endblock %}

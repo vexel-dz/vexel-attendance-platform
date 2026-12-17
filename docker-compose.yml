@@ -1,0 +1,166 @@
+name: vexel-attendance
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-attendance}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me-db}
+      POSTGRES_DB: ${DB_NAME:-attendance}
+      TZ: ${TZ:-Africa/Algiers}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-attendance} -d ${DB_NAME:-attendance}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: ./app
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${DB_USER:-attendance}:${DB_PASSWORD:-change-me-db}@db:5432/${DB_NAME:-attendance}
+      SECRET_KEY: ${SECRET_KEY:-change-me}
+      DOMAIN: ${DOMAIN:-vexel-soft.dz}
+      WEBMAIL_URL: ${WEBMAIL_URL:-https://mail.vexel-soft.dz}
+      NETDATA_URL: ${NETDATA_URL:-https://netdata.vexel-soft.dz}
+      EMPLOYEE_APP_URL: ${EMPLOYEE_APP_URL:-https://pointage.vexel-soft.dz}
+      WORK_START: ${WORK_START:-08:00}
+      WORK_END: ${WORK_END:-16:00}
+      LEAVE_DAYS: ${LEAVE_DAYS:-30}
+      SMTP_HOST: ${SMTP_HOST:-mailserver}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-postmaster@vexel-soft.dz}
+      AD_SERVER: ${AD_SERVER:-}
+      AD_DOMAIN: ${AD_DOMAIN:-vexel-soft.dz}
+      DEVICE_API_KEY: ${DEVICE_API_KEY:-}
+      CHECKIN_ALLOWED_IPS: ${CHECKIN_ALLOWED_IPS:-}
+      MAIL_ADMIN_URL: http://mail-admin:8080
+      MAIL_ADMIN_KEY: ${MAIL_ADMIN_KEY:-change-me-mail-admin}
+      TZ: ${TZ:-Africa/Algiers}
+    volumes:
+      - app_media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  employee-app:
+    build: ./employee-app
+    restart: unless-stopped
+    environment:
+      API_URL: http://app:8000
+      SECRET_KEY: ${SECRET_KEY:-change-me}
+      TRANSLATIONS_DIR: /translations
+      TZ: ${TZ:-Africa/Algiers}
+    volumes:
+      - ./app/static:/static:ro
+      - ./app/translations:/translations:ro
+    depends_on:
+      - app
+
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/autoconfig.xml:/etc/nginx/autoconfig.xml:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      - app
+      - employee-app
+      - roundcube
+
+  netdata:
+    image: netdata/netdata:stable
+    restart: unless-stopped
+    pid: host
+    cap_add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./netdata/health.d/vexel.conf:/etc/netdata/health.d/vexel.conf:ro
+      - netdata_config:/etc/netdata
+      - netdata_lib:/var/lib/netdata
+      - netdata_cache:/var/cache/netdata
+
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:latest
+    hostname: mail
+    domainname: ${MAIL_DOMAIN:-vexel-soft.dz}
+    restart: unless-stopped
+    stop_grace_period: 1m
+    env_file: mail/mail.env
+    environment:
+      OVERRIDE_HOSTNAME: mail.${MAIL_DOMAIN:-vexel-soft.dz}
+      POSTMASTER_ADDRESS: postmaster@${MAIL_DOMAIN:-vexel-soft.dz}
+      TZ: ${TZ:-Africa/Algiers}
+    ports:
+      - "25:25"
+      - "465:465"
+      - "587:587"
+      - "993:993"
+    cap_add:
+      - NET_ADMIN
+    networks:
+      default:
+        aliases:
+          - mail.vexel-soft.dz
+    volumes:
+      - mail_data:/var/mail
+      - mail_state:/var/mail-state
+      - mail_logs:/var/log/mail
+      - ./mail/config:/tmp/docker-mailserver
+      - /etc/localtime:/etc/localtime:ro
+
+  roundcube:
+    build: ./roundcube
+    restart: unless-stopped
+    depends_on:
+      - mailserver
+    environment:
+      ROUNDCUBEMAIL_DB_TYPE: sqlite
+      ROUNDCUBEMAIL_SKIN: elastic
+      # internal Docker network: plain IMAP, STARTTLS SMTP (CA trusted in the image)
+      ROUNDCUBEMAIL_DEFAULT_HOST: tcp://mailserver
+      ROUNDCUBEMAIL_DEFAULT_PORT: "143"
+      ROUNDCUBEMAIL_SMTP_SERVER: tls://mail.vexel-soft.dz
+      ROUNDCUBEMAIL_SMTP_PORT: "587"
+      ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE: 25M
+    volumes:
+      - roundcube_db:/var/roundcube/db
+
+  # Mailbox management API (HTTP + API key). Only this service has the Docker socket.
+  mail-admin:
+    build: ./mail-admin
+    restart: unless-stopped
+    environment:
+      MAIL_ADMIN_KEY: ${MAIL_ADMIN_KEY:-change-me-mail-admin}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  db_data:
+  netdata_config:
+  netdata_lib:
+  netdata_cache:
+  mail_data:
+  mail_state:
+  mail_logs:
+  roundcube_db:
+  app_media:

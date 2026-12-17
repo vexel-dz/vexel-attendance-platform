@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('audit_log') }}</h1>
+<div class="card">
+<table class="table">
+  <thead><tr><th>{{ t('at') }}</th><th>{{ t('user') }}</th><th>{{ t('action') }}</th><th>{{ t('detail') }}</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+      <td>{{ users.get(r.user_id, '–') }}</td>
+      <td><span class="badge">{{ r.action }}</span></td>
+      <td>{{ r.detail or '' }}</td>
+    </tr>
+  {% endfor %}
+  {% if not rows %}<tr><td colspan="4" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+  </tbody>
+</table>
+{% if pages > 1 %}
+<div class="langs" style="margin-top:10px; width:max-content">
+  {% if page > 1 %}<a href="/admin/audit?page={{ page - 1 }}">←</a>{% endif %}
+  <a class="active">{{ page }} / {{ pages }}</a>
+  {% if page < pages %}<a href="/admin/audit?page={{ page + 1 }}">→</a>{% endif %}
+</div>
+{% endif %}
+</div>
+{% endblock %}

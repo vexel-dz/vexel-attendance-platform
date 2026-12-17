@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('admin_leaves') }}</h1>
+<div class="card">
+<form method="post" action="/admin/leaves/approve-all" style="margin-bottom:10px">
+  <button class="btn btn-sm" style="color:var(--ok)">{{ t('approve_all') }}</button>
+</form>
+<table class="table">
+  <thead><tr><th>{{ t('employee') }}</th><th>{{ t('leave_type') }}</th><th>{{ t('period') }}</th><th>{{ t('days_count') }}</th><th>{{ t('reason') }}</th><th>{{ t('leave_status') }}</th><th>{{ t('actions') }}</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.employee.code }} · {{ r.employee.full_name }}</td>
+      <td>{{ t('leave_' ~ r.leave_type) }}</td>
+      <td>{{ r.date_from }} → {{ r.date_to }}</td>
+      <td>{{ r.days }}</td>
+      <td>{{ r.reason or '' }}</td>
+      <td><span class="badge badge-{{ r.status }}">{{ t('status_' ~ r.status) }}</span></td>
+      <td>
+        {% if r.status == 'pending' %}
+        <form method="post" action="/admin/leaves/{{ r.id }}/approve" style="display:inline"><button class="btn btn-sm" style="color:var(--ok)">{{ t('approve') }}</button></form>
+        <form method="post" action="/admin/leaves/{{ r.id }}/reject" style="display:inline"><button class="btn btn-danger btn-sm">{{ t('reject') }}</button></form>
+        {% else %}–{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  {% if not rows %}<tr><td colspan="7" class="muted">{{ t('no_pending') }}</td></tr>{% endif %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

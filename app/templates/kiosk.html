@@ -1,0 +1,151 @@
+{% extends "base_kiosk.html" %}
+{% block content %}
+<h1>{{ t('kiosk_title') }}</h1>
+{% if ok and not err %}<div class="alert alert-ok">{{ t('punch_ok') }}: {{ ok }} {% if dir %}({{ t('direction_' ~ dir) }}){% endif %}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ t(err) }} {% if ok %}<strong>{{ ok }}</strong>{% endif %}</div>{% endif %}
+
+<div class="langs" style="margin-bottom:10px; width:max-content">
+  <a href="#" id="dir-auto" class="active">{{ t('auto') }}</a>
+  <a href="#" id="dir-in">{{ t('direction_in') }}</a>
+  <a href="#" id="dir-out">{{ t('direction_out') }}</a>
+</div>
+
+<div class="langs" style="margin-bottom:14px; width:max-content">
+  <a href="#" id="tab-camera" class="active">{{ t('camera') }}</a>
+  <a href="#" id="tab-finger">{{ t('mode_fingerprint') }}</a>
+  <a href="#" id="tab-face">{{ t('face') }}</a>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <form id="kiosk-form" method="post" action="/kiosk/punch">
+      <input type="hidden" name="direction" id="kiosk-direction" value="">
+      <input id="kiosk-code" name="employee_code" autocomplete="off"
+             style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none">
+    </form>
+
+    <video id="kiosk-video" style="width:100%;border-radius:12px;background:#000" muted playsinline></video>
+    <div class="langs" style="margin-top:10px; width:max-content">
+      <a href="#" data-camera="user" data-video="kiosk-video">{{ t('camera_front') }}</a>
+      <a href="#" data-camera="environment" data-video="kiosk-video">{{ t('camera_back') }}</a>
+    </div>
+    <p class="muted" id="camera-status">{{ t('camera_unavailable') }}</p>
+
+    <div id="panel-finger" style="display:none; text-align:center; padding:20px 0">
+      <svg viewBox="0 0 24 24" width="80" height="80" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)">
+        <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+        <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+        <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+        <path d="M2 12a10 10 0 0 1 18-6"/>
+        <path d="M2 16h.01"/>
+        <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+        <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+        <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+        <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+      </svg>
+      <p class="muted">{{ t('place_finger') }}</p>
+      <p id="finger-buffer" style="font-size:22px; letter-spacing:6px">•</p>
+    </div>
+
+    <div id="panel-face" style="display:none; text-align:center; padding:12px 0">
+      <p class="muted">{{ t('face_hint') }}</p>
+      <p class="muted" id="face-status"></p>
+      <a class="btn btn-sm" href="/admin/employees">{{ t('enroll_face') }}</a>
+      <canvas id="face-canvas" style="display:none"></canvas>
+    </div>
+
+    <p class="muted">{{ t('pos_fallback_hint') }}</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">{{ t('last_punches') }}</h2>
+    <table class="table">
+      <thead><tr><th>{{ t('date') }}</th><th>{{ t('employee') }}</th><th>{{ t('check_in') }}</th><th>{{ t('check_out') }}</th></tr></thead>
+      <tbody>
+        {% for r in last %}
+        <tr><td>{{ r.work_date }}</td><td>{{ r.employee.code }} · {{ r.employee.full_name }}</td><td>{{ r.check_in|hhmm }}</td><td>{{ r.check_out|hhmm }}</td></tr>
+        {% endfor %}
+        {% if not last %}<tr><td colspan="4" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<script src="/static/js/app.js"></script>
+<form id="kiosk-lock-form" method="post" action="/kiosk/lock" style="display:none"></form>
+<script>
+(function () {
+  // Auto-lock the terminal after 2 minutes without activity.
+  var lockForm = document.getElementById('kiosk-lock-form');
+  if (!lockForm) return;
+  var timer;
+  function reset() {
+    clearTimeout(timer);
+    timer = setTimeout(function () { lockForm.submit(); }, 120000);
+  }
+  ['click', 'keydown', 'mousemove', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, reset, { passive: true });
+  });
+  reset();
+})();
+</script>
+<script>
+(function () {
+  var video = document.getElementById('kiosk-video');
+  var canvas = document.getElementById('face-canvas');
+  var directionInput = document.getElementById('kiosk-direction');
+  var faceMode = false;
+
+  function setDirection(value) {
+    directionInput.value = value;
+    ['auto', 'in', 'out'].forEach(function (d) {
+      var el = document.getElementById('dir-' + d);
+      var active = (d === 'auto' && value === '') || d === value;
+      el.classList.toggle('active', active);
+    });
+  }
+  document.getElementById('dir-auto').addEventListener('click', function (e) { e.preventDefault(); setDirection(''); });
+  document.getElementById('dir-in').addEventListener('click', function (e) { e.preventDefault(); setDirection('in'); });
+  document.getElementById('dir-out').addEventListener('click', function (e) { e.preventDefault(); setDirection('out'); });
+
+  function show(mode) {
+    document.getElementById('panel-finger').style.display = mode === 'finger' ? '' : 'none';
+    document.getElementById('panel-face').style.display = mode === 'face' ? '' : 'none';
+    video.style.display = mode === 'finger' ? 'none' : '';
+    ['camera', 'finger', 'face'].forEach(function (m) {
+      document.getElementById('tab-' + m).classList.toggle('active', m === mode);
+    });
+    faceMode = mode === 'face';
+    if (faceMode) faceLoop();
+  }
+  document.getElementById('tab-camera').addEventListener('click', function (e) { e.preventDefault(); show('camera'); });
+  document.getElementById('tab-finger').addEventListener('click', function (e) { e.preventDefault(); show('finger'); });
+  document.getElementById('tab-face').addEventListener('click', function (e) { e.preventDefault(); show('face'); });
+
+  function faceLoop() {
+    if (!faceMode) return;
+    if (video.readyState >= 2) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      var data = canvas.toDataURL('image/jpeg', 0.7);
+      var form = new FormData();
+      form.append('image', data);
+      form.append('direction', directionInput.value);
+      fetch('/kiosk/face', { method: 'POST', body: form })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var st = document.getElementById('face-status');
+          if (d.ok) {
+            location.href = '/kiosk?ok=' + d.employee + '&dir=' + d.direction;
+            return;
+          }
+          if (st) st.textContent = (d.error || '') + (d.distance ? ' (' + d.distance + ')' : '');
+        })
+        .catch(function () {});
+    }
+    setTimeout(faceLoop, 3000);
+  }
+})();
+</script>
+{% endblock %}
+

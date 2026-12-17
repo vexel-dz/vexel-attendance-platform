@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('scan_badge') }}</h1>
+<div class="card">
+  <video id="scan-video" style="width:100%;border-radius:12px;background:#000" muted playsinline></video>
+  <div class="langs" style="margin-top:8px; width:max-content">
+    <a href="#" id="cam-front">{{ t('camera_front') }}</a>
+    <a href="#" id="cam-rear" class="active">{{ t('camera_back') }}</a>
+  </div>
+  <p class="muted" id="scan-status">{{ t('camera_unavailable') }}</p>
+  <div id="scan-pin-box" style="display:none; margin-top:10px">
+    <p class="muted" id="scan-code-label"></p>
+    <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600">{{ t('scan_password') }}
+      <input id="scan-pin" type="password" autocomplete="off">
+    </label>
+    <button class="btn btn-primary" style="margin-top:10px" onclick="confirmPin()">{{ t('punch') }}</button>
+  </div>
+  <div id="scan-result"></div>
+  <a class="muted" href="/" style="font-size:13px">{{ t('nav_dashboard') }}</a>
+</div>
+<script>
+(function () {
+  var video = document.getElementById('scan-video');
+  var status = document.getElementById('scan-status');
+  var result = document.getElementById('scan-result');
+  var pinBox = document.getElementById('scan-pin-box');
+  var pinInput = document.getElementById('scan-pin');
+  var codeLabel = document.getElementById('scan-code-label');
+  var scanned = '';
+  var paused = false;
+
+  function startCamera(facing) {
+    if (video.srcObject) {
+      video.srcObject.getTracks().forEach(function (track) { track.stop(); });
+    }
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: facing } })
+      .then(function (stream) {
+        video.srcObject = stream;
+        video.play();
+        status.textContent = '';
+      })
+      .catch(function () {
+        status.textContent = 'Camera unavailable (needs HTTPS and permission).';
+      });
+  }
+  document.getElementById('cam-front').addEventListener('click', function (e) {
+    e.preventDefault();
+    startCamera('user');
+  });
+  document.getElementById('cam-rear').addEventListener('click', function (e) {
+    e.preventDefault();
+    startCamera('environment');
+  });
+
+  window.confirmPin = function () {
+    fetch('/scan/punch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: scanned,
+        pin: pinInput.value,
+        mode: localStorage.getItem('vexel-punch-mode') || 'auto'
+      })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        result.innerHTML = '<div class="alert ' + (d.ok ? 'alert-ok' : 'alert-error') + '">'
+          + (d.ok ? (d.employee + ' ' + d.direction) : ((d.employee ? d.employee + ': ' : '') + (d.error || ''))) + '</div>';
+        pinInput.value = '';
+        pinBox.style.display = 'none';
+        scanned = '';
+        paused = false;
+      })
+      .catch(function () {
+        result.innerHTML = '<div class="alert alert-error">{{ t("api_down") }}</div>';
+        paused = false;
+      });
+  };
+
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
+    status.textContent = 'Camera scanning not supported by this browser.';
+    return;
+  }
+  startCamera('environment');
+  var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+  function tick() {
+    if (paused || video.readyState < 2) { setTimeout(tick, 350); return; }
+    detector.detect(video).then(function (codes) {
+      if (codes.length) {
+        var value = codes[0].rawValue || '';
+        if (value) {
+          scanned = value.toUpperCase();
+          paused = true;
+          codeLabel.textContent = scanned;
+          pinBox.style.display = '';
+          pinInput.focus();
+        }
+      }
+      setTimeout(tick, 350);
+    }).catch(function () { setTimeout(tick, 800); });
+  }
+  tick();
+})();
+</script>
+{% endblock %}

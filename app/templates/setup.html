@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    {% include "_brand.html" %}
+    <h1>{{ t('setup_title') }}</h1>
+    <p class="muted center" style="margin-top:0">{{ t('setup_hint') }}</p>
+    {% if error %}<div class="alert alert-error">{{ t(error) }}</div>{% endif %}
+    <form method="post" action="/setup" class="form">
+      <label>{{ t('email') }}<input type="email" name="email" required autocomplete="username"></label>
+      <label>{{ t('password') }}<small class="muted">{{ t('password_hint') }}</small>
+        <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <button class="btn btn-primary btn-block">{{ t('create_account') }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

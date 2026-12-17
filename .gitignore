@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+nginx/certs/
+deploy/images/
+*.log
+.DS_Store
+Thumbs.db

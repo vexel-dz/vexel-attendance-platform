@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('enroll_face') }} · {{ employee.full_name }}</h1>
+{% if saved %}<div class="alert alert-ok">{{ t('face_saved') }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ t(error) }}</div>{% endif %}
+<div class="two-col">
+  <div class="card">
+    <video id="face-admin-video" style="width:100%;border-radius:12px;background:#000" muted playsinline></video>
+    <div class="langs" style="margin-top:8px; width:max-content">
+      <a href="#" data-camera="user" data-video="face-admin-video">{{ t('camera_front') }}</a>
+      <a href="#" data-camera="environment" data-video="face-admin-video">{{ t('camera_back') }}</a>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+      <button type="button" id="face-admin-capture" class="btn btn-primary"
+              data-msg-scanning="{{ t('scanning') }}" data-msg-ok="{{ t('scan_ok') }}" data-msg-failed="{{ t('scan_failed') }}">{{ t('scan') }}</button>
+      <span class="muted" id="face-admin-status" style="font-size:13px"></span>
+    </div>
+    <form id="face-admin-form" method="post" action="/admin/employees/{{ employee.id }}/face" style="margin-top:10px"></form>
+    <p class="muted">{{ t('face_hint') }}</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">{{ t('face_samples') }}: {{ samples|length }}</h2>
+    <p class="muted">{{ employee.code }}</p>
+    {% if samples %}
+      <form method="post" action="/admin/employees/{{ employee.id }}/face/delete">
+        <button class="btn btn-danger">{{ t('delete_samples') }}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+<script src="/static/js/app.js"></script>
+{% endblock %}

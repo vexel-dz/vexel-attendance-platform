@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('devices') }}</h1>
+<div class="card" style="margin-bottom:18px">
+  <h2 style="margin-top:0">{{ t('device_keys') }}</h2>
+  {% if new_key %}<div class="alert alert-ok">{{ t('new_key_once') }} <code>{{ new_key }}</code></div>{% endif %}
+  <form method="post" action="/admin/device-keys" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+    <input name="name" placeholder="{{ t('key_name') }}" required style="max-width:260px">
+    <button class="btn btn-primary btn-sm">{{ t('create_key') }}</button>
+  </form>
+  <table class="table">
+    <thead><tr><th>{{ t('key_name') }}</th><th>{{ t('at') }}</th><th>{{ t('last_seen') }}</th><th>{{ t('actions') }}</th></tr></thead>
+    <tbody>
+    {% for k in keys %}
+      <tr>
+        <td>{{ k.name }}</td>
+        <td>{{ k.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ k.last_seen.strftime('%Y-%m-%d %H:%M') if k.last_seen else '–' }}</td>
+        <td><form method="post" action="/admin/device-keys/{{ k.id }}/toggle"><button class="btn btn-sm {{ 'btn-danger' if k.is_active else '' }}">{{ t('deactivate') if k.is_active else t('activate') }}</button></form></td>
+      </tr>
+    {% endfor %}
+    {% if not keys %}<tr><td colspan="4" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</div>
+<div class="card" style="margin-bottom:18px">
+  <h2 style="margin-top:0">ZKTeco devices</h2>
+  <p class="muted">On the device: Menu → Comm / Cloud Server (ADMS) settings:</p>
+  <pre style="overflow:auto;background:rgba(125,125,125,.1);padding:12px;border-radius:9px;font-size:12.5px">Server address : 10.10.10.50
+Server port    : 80
+Path           : (none - the device pushes to /iclock/cdata)
+Comm key       : leave default</pre>
+  <p class="muted">Then set each employee's <strong>device PIN</strong> (the user number enrolled on the device) on the Employés page, and optionally restrict devices with <code>ZKTECO_ALLOWED_SNS</code> in the server <code>.env</code>.</p>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">{{ t('reader_check') }}</h2>
+  <p class="muted">{{ t('reader_check_hint') }}</p>
+  <pre style="overflow:auto;background:rgba(125,125,125,.1);padding:12px;border-radius:9px;font-size:12.5px">./deploy/check-readers.sh</pre>
+  <h3>Drivers</h3>
+  <table class="table">
+    <thead><tr><th>Chip</th><th>USB ID</th><th>Linux</th><th>Windows</th></tr></thead>
+    <tbody>
+      <tr><td>CH340 / CH341</td><td>1a86:*</td><td>ch341 (built-in)</td><td>WCH driver</td></tr>
+      <tr><td>FTDI</td><td>0403:*</td><td>ftdi_sio (built-in)</td><td>VCP driver</td></tr>
+      <tr><td>Silicon Labs</td><td>10c4:*</td><td>cp210x (built-in)</td><td>CP210x driver</td></tr>
+      <tr><td>Prolific</td><td>067b:*</td><td>pl2303 (built-in)</td><td>PL2303 driver</td></tr>
+      <tr><td>HID (badge, scanner, fingerprint HID)</td><td>any</td><td>usbhid (built-in)</td><td>none needed</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="card" style="margin-top:18px">
+  <h2 style="margin-top:0">{{ t('device_events') }}</h2>
+  <table class="table">
+    <thead><tr><th>{{ t('at') }}</th><th>{{ t('type') }}</th><th>{{ t('detail') }}</th><th>IP</th></tr></thead>
+    <tbody>
+    {% for e in events %}
+      <tr>
+        <td>{{ e.at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td><span class="badge">{{ e.kind }}</span></td>
+        <td>{{ e.detail or '' }}</td>
+        <td>{{ e.ip or '' }}</td>
+      </tr>
+    {% endfor %}
+    {% if not events %}<tr><td colspan="4" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
