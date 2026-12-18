@@ -1,6 +1,10 @@
 import os
 
-os.environ.setdefault("DATABASE_URL", "sqlite:///./test_ci.db")
+# Tests must NEVER touch the production database: force SQLite even when the
+# container environment provides a real DATABASE_URL (e.g. via `make test`).
+# Set VEXEL_TEST_ALLOW_PROD_DB=1 only if you really mean to run against it.
+if os.environ.get("VEXEL_TEST_ALLOW_PROD_DB") != "1":
+    os.environ["DATABASE_URL"] = "sqlite:///./test_ci.db"
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("VEXEL_ALLOW_INSECURE_SECRET", "1")
 
