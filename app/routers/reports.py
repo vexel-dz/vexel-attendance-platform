@@ -1,7 +1,7 @@
 import calendar
 import csv
 import io
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -239,6 +239,166 @@ def reports_xlsx(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _statement_data(db, admin, employee_id, dfrom, dto, request):
+    """Shared scoped statement data; returns None when not permitted."""
+    employee = db.get(Employee, employee_id)
+    if not employee:
+        return None
+    scope = department_scope_of(admin)
+    if scope and employee.department != scope:
+        return None
+    start, end = date.fromisoformat(dfrom), date.fromisoformat(dto)
+    rows, totals = report_rows(db, employee_id, start, end)
+    expected = expected_seconds(db, employee, start, end)
+    lang = request.session.get("lang") or admin.locale
+    lang = lang if lang in ("ar", "fr", "en") else "en"
+    return {
+        "employee": employee,
+        "rows": rows,
+        "totals": totals,
+        "dfrom": start,
+        "dto": end,
+        "total": format_hours(totals["worked"]),
+        "total_late": format_hours(totals["late"]),
+        "total_overtime": format_hours(totals["overtime"]),
+        "expected": format_hours(expected),
+        "difference": format_signed(totals["worked"] - expected),
+        "lang": lang,
+        "rtl": lang == "ar",
+        "generated": datetime.now(),
+    }
+
+
+@router.get("/admin/reports/print", response_class=HTMLResponse)
+def reports_print(
+    request: Request,
+    employee_id: int,
+    dfrom: str,
+    dto: str,
+    db: Session = Depends(get_db),
+):
+    admin = require_postmaster(request, db)
+    if not admin:
+        return redirect_login()
+    data = _statement_data(db, admin, employee_id, dfrom, dto, request)
+    if data is None:
+        return RedirectResponse("/admin/reports", status_code=303)
+    return templates.TemplateResponse(request, "print_statement.html", data)
+
+
+@router.get("/admin/reports/statement.pdf")
+def reports_statement_pdf(
+    request: Request,
+    employee_id: int,
+    dfrom: str,
+    dto: str,
+    db: Session = Depends(get_db),
+):
+    admin = require_postmaster(request, db)
+    if not admin:
+        return redirect_login()
+    data = _statement_data(db, admin, employee_id, dfrom, dto, request)
+    if data is None:
+        return RedirectResponse("/admin/reports", status_code=303)
+    html = templates.env.get_template("print_statement.html").render(data)
+    pdf = HTML(string=html, base_url=str(BASE_DIR)).write_pdf()
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="statement.pdf"'},
+    )
+
+
+@router.get("/admin/analytics", response_class=HTMLResponse)
+def analytics_page(request: Request, db: Session = Depends(get_db)):
+    admin = require_postmaster(request, db)
+    if not admin:
+        return redirect_login()
+    scope = department_scope_of(admin)
+    today = date.today()
+
+    employees_query = select(Employee).where(Employee.is_active)
+    if scope:
+        employees_query = employees_query.where(Employee.department == scope)
+    employees = db.execute(employees_query).scalars().all()
+
+    today_rows = (
+        db.execute(select(Attendance).where(Attendance.work_date == today)).scalars().all()
+    )
+    if scope:
+        today_rows = [r for r in today_rows if r.employee and r.employee.department == scope]
+    punched = {r.employee_id for r in today_rows if r.check_in}
+    on_leave = {
+        leave.employee_id
+        for leave in db.execute(
+            select(LeaveRequest).where(
+                LeaveRequest.status == "approved",
+                LeaveRequest.date_from <= today,
+                LeaveRequest.date_to >= today,
+            )
+        )
+        .scalars()
+        .all()
+    }
+    unexcused = [e for e in employees if e.id not in punched and e.id not in on_leave]
+
+    week_ago = today - timedelta(days=7)
+    recent = (
+        db.execute(
+            select(Attendance).where(
+                Attendance.work_date >= week_ago, Attendance.work_date < today
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if scope:
+        recent = [r for r in recent if r.employee and r.employee.department == scope]
+    missed = [r for r in recent if r.check_in and not r.check_out]
+    late_counts: dict[int, int] = {}
+    for row in recent:
+        if late_seconds(row) > 0:
+            late_counts[row.employee_id] = late_counts.get(row.employee_id, 0) + 1
+    tardiness = sorted(
+        ((e, late_counts[e.id]) for e in employees if late_counts.get(e.id, 0) >= 3),
+        key=lambda item: -item[1],
+    )
+
+    departments: dict[str, dict[str, int]] = {}
+    for employee in employees:
+        stats = departments.setdefault(
+            employee.department or "-", {"employees": 0, "punches": 0, "late": 0}
+        )
+        stats["employees"] += 1
+    for row in today_rows:
+        name = (row.employee.department if row.employee else None) or "-"
+        stats = departments.setdefault(name, {"employees": 0, "punches": 0, "late": 0})
+        if row.check_in:
+            stats["punches"] += 1
+        if late_seconds(row) > 0:
+            stats["late"] += 1
+    scorecards = [
+        {
+            "department": name,
+            **stats,
+            "score": 100
+            if stats["punches"] == 0
+            else max(0, 100 - stats["late"] * 100 // max(stats["punches"], 1)),
+        }
+        for name, stats in sorted(departments.items())
+    ]
+
+    return render(
+        request,
+        db,
+        "analytics.html",
+        unexcused=unexcused,
+        missed=missed[:20],
+        tardiness=tardiness,
+        scorecards=scorecards,
     )
 
 

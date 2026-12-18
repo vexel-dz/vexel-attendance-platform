@@ -16,9 +16,16 @@ Merged into the root platform so far:
   `0011_audit_chain`) with the `/admin/audit?verify=1` chain verifier.
 - Merkle root / proof service (`app/services/merkle.py`) - same algorithm as
   the Rust implementation, so proofs verify on both sides.
+- 5-tier RBAC groups + `DeptSupervisor` department scoping (`0012_rbac_scope`).
+- Casdoor OIDC SSO with PKCE and encrypted settings (`0013_app_settings`).
+- Dolibarr/Odoo ERP connector + outbox worker (`0014_erp_outbox`).
+- Localized XLSX export (`app/services/xlsx.py`).
+- Rotating TOTP kiosk QR, kiosk tokens, break/on-duty tracking
+  (`0015_kiosk_tracking`).
+- Print-ready HTML/PDF statements and analytics/scorecards.
 
-Next merge candidates (from the Rust suite): 5-tier RBAC, Casdoor SSO,
-ERP outbox, localized XLSX export.
+Still only in the Rust suite: on-chain Merkle anchoring, encrypted Postgres
+backups, USB bridge, React UI, technician installer menu.
 
 ## Other agent instructions
 

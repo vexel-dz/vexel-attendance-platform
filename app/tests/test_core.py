@@ -212,3 +212,30 @@ def test_totp_kiosk_roundtrip_and_window():
     assert not verify(secret, now + 3 * STEP_SECONDS, code)
     assert not verify(secret, now, "000000") or code == "000000"
     assert seconds_left(now) == STEP_SECONDS - now % STEP_SECONDS
+
+
+def test_print_statement_renders_pdf_offline():
+    from datetime import datetime
+
+    from weasyprint import HTML
+
+    import main as app_main
+
+    html = app_main.templates.env.get_template("print_statement.html").render(
+        employee=None,
+        rows=[],
+        totals={"worked": 0, "late": 0, "overtime": 0},
+        dfrom=date(2026, 1, 1),
+        dto=date(2026, 1, 31),
+        total="0h 00m",
+        total_late="0h 00m",
+        total_overtime="0h 00m",
+        expected="0h 00m",
+        difference="0h 00m",
+        lang="ar",
+        rtl=True,
+        generated=datetime.now(),
+    )
+    assert 'dir="rtl"' in html
+    pdf = HTML(string=html).write_pdf()
+    assert pdf[:5] == b"%PDF-"

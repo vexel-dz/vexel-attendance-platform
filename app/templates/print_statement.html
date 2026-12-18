@@ -1,0 +1,63 @@
+{% if lang == 'ar' %}
+{% set labels = {'title': 'بيان الحضور', 'date': 'التاريخ', 'in': 'الدخول', 'out': 'الخروج', 'worked': 'ساعات العمل', 'late': 'التأخير', 'ot': 'الإضافي', 'expected': 'المتوقع', 'diff': 'الفرق', 'total': 'المجموع', 'employee': 'الموظف', 'period': 'الفترة', 'generated': 'أُنشئ في'} %}
+{% elif lang == 'fr' %}
+{% set labels = {'title': 'Relevé de présence', 'date': 'Date', 'in': 'Entrée', 'out': 'Sortie', 'worked': 'Travaillé', 'late': 'Retard', 'ot': 'Heures sup.', 'expected': 'Attendu', 'diff': 'Écart', 'total': 'Total', 'employee': 'Employé', 'period': 'Période', 'generated': 'Généré le'} %}
+{% else %}
+{% set labels = {'title': 'Attendance statement', 'date': 'Date', 'in': 'Check-in', 'out': 'Check-out', 'worked': 'Worked', 'late': 'Late', 'ot': 'Overtime', 'expected': 'Expected', 'diff': 'Difference', 'total': 'Total', 'employee': 'Employee', 'period': 'Period', 'generated': 'Generated'} %}
+{% endif %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<title>{{ labels.title }}</title>
+<style>
+  body { font-family: system-ui, "Noto Sans Arabic", "Noto Naskh Arabic", "DejaVu Sans", sans-serif; margin: 24px; color: #111; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .meta { color: #555; font-size: 12px; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #999; padding: 4px 8px; font-size: 12px; }
+  th { background: #eee; text-align: start; }
+  tfoot td { font-weight: bold; background: #f7f7f7; }
+  .totals { margin-top: 12px; font-size: 12px; }
+  .totals span { display: inline-block; margin-inline-end: 16px; }
+</style>
+</head>
+<body>
+<h1>{{ labels.title }}</h1>
+<div class="meta">
+  {% if employee %}{{ labels.employee }}: {{ employee.code }} - {{ employee.full_name }}{% endif %}
+  · {{ labels.period }}: {{ dfrom }} → {{ dto }}
+  · {{ labels.generated }} {{ generated.strftime('%Y-%m-%d %H:%M') }}
+</div>
+<table>
+  <thead>
+    <tr>
+      <th>{{ labels.date }}</th><th>{{ labels.in }}</th><th>{{ labels.out }}</th>
+      <th>{{ labels.worked }}</th><th>{{ labels.late }}</th><th>{{ labels.ot }}</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.work_date }}</td>
+      <td>{{ row.check_in.strftime('%H:%M') if row.check_in else '' }}</td>
+      <td>{{ row.check_out.strftime('%H:%M') if row.check_out else '' }}</td>
+      <td>{{ row | hours }}</td>
+      <td>{{ row | late_hours }}</td>
+      <td>{{ row | overtime_hours }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="3">{{ labels.total }}</td>
+      <td>{{ total }}</td><td>{{ total_late }}</td><td>{{ total_overtime }}</td>
+    </tr>
+  </tfoot>
+</table>
+<div class="totals">
+  <span>{{ labels.expected }}: {{ expected }}</span>
+  <span>{{ labels.diff }}: {{ difference }}</span>
+</div>
+</body>
+</html>

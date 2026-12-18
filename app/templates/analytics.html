@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('analytics') if 'analytics' in [] else 'Analytics' }}</h1>
+
+<div class="card">
+  <h2>Department scorecards</h2>
+  <table class="table">
+    <thead><tr><th>Department</th><th>Employees</th><th>Punches today</th><th>Late today</th><th>Discipline score</th></tr></thead>
+    <tbody>
+    {% for card in scorecards %}
+      <tr>
+        <td>{{ card.department }}</td>
+        <td>{{ card.employees }}</td>
+        <td>{{ card.punches }}</td>
+        <td>{{ card.late }}</td>
+        <td><span class="badge {{ 'badge-approved' if card.score >= 90 else 'badge-rejected' }}">{{ card.score }}</span></td>
+      </tr>
+    {% endfor %}
+    {% if not scorecards %}<tr><td colspan="5" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>Anomalies</h2>
+  <h3 style="margin-top:8px">Unexcused absence today ({{ unexcused | length }})</h3>
+  <p class="muted">
+    {% for e in unexcused[:30] %}{{ e.code }} · {{ e.full_name }}{{ ', ' if not loop.last }}{% endfor %}
+    {{ '–' if not unexcused }}
+  </p>
+  <h3 style="margin-top:12px">Missed check-out (7 days) ({{ missed | length }})</h3>
+  <p class="muted">
+    {% for r in missed %}{{ r.work_date }} · {{ r.employee.code if r.employee else r.employee_id }}{{ ', ' if not loop.last }}{% endfor %}
+    {{ '–' if not missed }}
+  </p>
+  <h3 style="margin-top:12px">Repeated tardiness (≥3 in 7 days)</h3>
+  <p class="muted">
+    {% for e, count in tardiness %}{{ e.code }} · {{ e.full_name }} ({{ count }}){{ ', ' if not loop.last }}{% endfor %}
+    {{ '–' if not tardiness }}
+  </p>
+</div>
+{% endblock %}
