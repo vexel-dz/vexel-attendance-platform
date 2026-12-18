@@ -25,7 +25,7 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      PGPASSWORD: ${DB_PASSWORD:-change-me-db}
+      PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required - set it in .env}
       TZ: ${TZ:-Africa/Algiers}
     volumes:
       - backups:/backups

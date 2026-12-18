@@ -4,5 +4,8 @@ __pycache__/
 nginx/certs/
 deploy/images/
 *.log
+*.db
+mail/config/
+biometric-bridge/.bridge_state.json
 .DS_Store
 Thumbs.db

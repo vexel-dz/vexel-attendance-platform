@@ -1,0 +1,17 @@
+# Local secrets and generated artifacts - never committed.
+.env
+*.db
+*.db-shm
+*.db-wal
+
+# Generated on the server / by local toolchains
+contracts/out/
+contracts/cache/
+contracts/shared/
+backend/target/
+usb-bridge/target/
+frontend/node_modules/
+frontend/dist/
+
+# Caddy / cert material
+certs/

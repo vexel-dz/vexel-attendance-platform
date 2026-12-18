@@ -1,18 +1,19 @@
 import hashlib
+import hmac
 import json
 import os
 import secrets
 from datetime import datetime
 
 from fastapi import APIRouter, Body, Depends, Form, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from auth import verify_password
 from database import get_db
 from face import best_match, face_scan, threshold as face_threshold
-from main import client_ip, login_blocked, login_failed, login_succeeded
+from main import client_ip, login_blocked, login_failed, login_succeeded, redirect_login, require_postmaster
 from models import Attendance, DeviceEvent, DeviceKey, Employee, FaceSample
 from services.punch import apply_punch
 
@@ -25,7 +26,7 @@ router = APIRouter()
 @router.post("/api/device/punch")
 def device_punch(request: Request, payload: dict = Body(...), db: Session = Depends(get_db)):
     expected = os.environ.get("DEVICE_API_KEY", "")
-    if not expected or request.headers.get("x-device-key") != expected:
+    if not expected or not hmac.compare_digest(request.headers.get("x-device-key", ""), expected):
         return JSONResponse({"error": "unauthorized"}, status_code=401)
 
     code = str(payload.get("employee_code", "")).strip().upper()
@@ -76,7 +77,7 @@ def device_punch(request: Request, payload: dict = Body(...), db: Session = Depe
 def device_register(request: Request, payload: dict = Body(...), db: Session = Depends(get_db)):
     """Bridges/devices announce themselves so the portal can show what is connected."""
     expected = os.environ.get("DEVICE_API_KEY", "")
-    if not expected or request.headers.get("x-device-key") != expected:
+    if not expected or not hmac.compare_digest(request.headers.get("x-device-key", ""), expected):
         return JSONResponse({"error": "unauthorized"}, status_code=401)
     name = str(payload.get("name", "device"))[:60]
     source = str(payload.get("source", "?"))[:20]
@@ -173,7 +174,7 @@ def _device_key_ok(request: Request, db: Session) -> bool:
     if not provided:
         return False
     expected = os.environ.get("DEVICE_API_KEY", "")
-    if expected and provided == expected:
+    if expected and hmac.compare_digest(provided, expected):
         return True
     digest = hashlib.sha256(provided.encode()).hexdigest()
     key = db.scalar(select(DeviceKey).where(DeviceKey.key_hash == digest, DeviceKey.is_active))

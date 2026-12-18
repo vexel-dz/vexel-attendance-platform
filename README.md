@@ -5,6 +5,10 @@ check-in/check-out, manual entries, leave management, period reports with PDF
 statements and CSV export, company webmail, and server monitoring.
 UI in **FR / EN / AR** (Arabic is RTL), branded VEXEL SOFT.
 
+> A second, self-contained stack (React + Rust/Axum + local Anvil EVM with
+> Merkle audit anchoring, trilingual UI) lives in [`web3-platform/`](web3-platform/README.md).
+> This README covers the original FastAPI platform.
+
 ## Stack (everything in Docker)
 
 | Service | Image | Role |
@@ -33,11 +37,65 @@ Main domain: **vexel-soft.dz** (resolved on the LAN).
 
 Point these names to the server IP (`10.10.10.50`) in your LAN DNS or hosts files.
 
+## Début - Quick start (first run)
+
+Everything runs on your LAN. Internet is needed only once, to pull Docker
+images and pip packages; afterwards the platform is fully offline.
+
+1. **Get the project** onto the server (or any Linux machine with Docker):
+   ```bash
+   git clone https://github.com/vexel-dz/vexel-attendance-platform.git
+   cd vexel-attendance-platform
+   ```
+2. **Create the secrets** - let the installer generate them:
+   ```bash
+   bash deploy/install.sh
+   ```
+   or do it by hand:
+   ```bash
+   cp .env.example .env
+   # then edit .env and set real random values for SECRET_KEY
+   # (openssl rand -hex 32), DB_PASSWORD, DEVICE_API_KEY, MAIL_ADMIN_KEY
+   ```
+   The app refuses to start while `SECRET_KEY` or `DB_PASSWORD` is still a
+   `CHANGE_ME...` placeholder (fail-closed - never commit `.env`).
+3. **HTTPS certificates** (local CA, no internet needed):
+   ```bash
+   bash deploy/gen-certs.sh
+   # install nginx/certs/ca.crt as a trusted root on client machines
+   ```
+4. **Start everything**:
+   ```bash
+   docker compose up -d --build
+   docker compose run --rm --no-deps app alembic upgrade head
+   ```
+5. **Open the portal** at `https://vexel-soft.dz/setup`, create the
+   postmaster account, then log in at `/login`.
+6. **Verify a check-in.** Create an employee first (Admin -> Employees), then
+   post a punch through the device API with the key from `.env`:
+   ```bash
+   source .env
+   curl -X POST http://vexel-soft.dz/api/device/punch \
+     -H "Content-Type: application/json" \
+     -H "X-Device-Key: $DEVICE_API_KEY" \
+     -d '{"employee_code": "EMP-0001", "direction": "in"}'
+   ```
+   The punch must appear in Admin -> Attendance (and on the live wall).
+7. **Run the tests**:
+   ```bash
+   docker compose exec -T app python -m pytest -q
+   ```
+
+For a fully automated health + attendance-flow check see
+`.opencode/commands/verify-local.md` (or run `/verify-local` in OpenCode).
+
 ## One-click deploy from GitHub
 
 Push to `main` and GitHub Actions deploys automatically
 (`.github/workflows/deploy.yml`): it runs the tests, copies the project to the
 server over SSH, rebuilds the containers and applies migrations.
+The deploy step fails closed if `.env` is missing on the server - it never
+starts the stack with default/placeholder secrets.
 
 Add these **repository secrets once** (Settings → Secrets and variables → Actions):
 

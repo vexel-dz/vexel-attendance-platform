@@ -17,7 +17,7 @@ echo ">> Generating local HTTPS certificates (if missing)"
 ssh "$HOST" "cd '$DIR' && bash deploy/gen-certs.sh"
 
 echo ">> Building and starting containers"
-ssh "$HOST" "cd '$DIR' && ([ -f .env ] || cp .env.example .env) && docker compose up -d --build"
+ssh "$HOST" "cd '$DIR' && if [ ! -f .env ]; then echo 'ERROR: .env missing on the server - create it from .env.example with real secrets (or run deploy/install.sh once).' >&2; exit 1; fi && docker compose up -d --build && docker compose run --rm --no-deps app alembic upgrade head"
 
 echo ">> Status"
 ssh "$HOST" "cd '$DIR' && docker compose ps"

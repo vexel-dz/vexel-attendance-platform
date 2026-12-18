@@ -13,6 +13,17 @@ from pydantic import BaseModel
 
 API_KEY = os.environ.get("MAIL_ADMIN_KEY", "")
 
+
+def _require_configured_key() -> None:
+    if not API_KEY or API_KEY.upper().startswith("CHANGE_ME") or API_KEY == "change-me-mail-admin":
+        raise RuntimeError(
+            "MAIL_ADMIN_KEY is missing or a placeholder - set a strong value in .env "
+            "(run deploy/install.sh to generate one)."
+        )
+
+
+_require_configured_key()
+
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 

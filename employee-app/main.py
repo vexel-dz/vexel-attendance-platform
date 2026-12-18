@@ -179,7 +179,16 @@ async def scan_punch(request: Request):
         return JSONResponse({"error": "unauthorized"}, status_code=401)
     payload = await request.json()
     try:
-        r = api("POST", "/api/v1/attendance/scan", token, body={"code": payload.get("code", "")})
+        r = api(
+            "POST",
+            "/api/v1/attendance/scan",
+            token,
+            body={
+                "code": payload.get("code", ""),
+                "pin": payload.get("pin", ""),
+                "mode": payload.get("mode", "auto"),
+            },
+        )
     except httpx.HTTPError:
         return JSONResponse({"error": "api_down"}, status_code=502)
     return JSONResponse(r.json(), status_code=r.status_code)

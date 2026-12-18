@@ -1,6 +1,8 @@
 import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///./test_ci.db")
+os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ.setdefault("VEXEL_ALLOW_INSECURE_SECRET", "1")
 
 import pytest  # noqa: E402
 

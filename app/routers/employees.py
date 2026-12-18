@@ -37,7 +37,7 @@ from main import (
     require_superadmin,
     send_mail,
 )
-from models import Employee, FaceSample, LeaveRequest, User, WebAuthnCredential
+from models import Attendance, Employee, FaceSample, LeaveRequest, User, WebAuthnCredential
 
 router = APIRouter()
 

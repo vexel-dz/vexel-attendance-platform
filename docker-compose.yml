@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-attendance}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me-db}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required - run deploy/install.sh or set it in .env}
       POSTGRES_DB: ${DB_NAME:-attendance}
       TZ: ${TZ:-Africa/Algiers}
     volumes:
@@ -21,8 +21,8 @@ services:
     build: ./app
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${DB_USER:-attendance}:${DB_PASSWORD:-change-me-db}@db:5432/${DB_NAME:-attendance}
-      SECRET_KEY: ${SECRET_KEY:-change-me}
+      DATABASE_URL: postgresql+psycopg://${DB_USER:-attendance}:${DB_PASSWORD:?DB_PASSWORD is required - run deploy/install.sh or set it in .env}@db:5432/${DB_NAME:-attendance}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required - run deploy/install.sh or set it in .env}
       DOMAIN: ${DOMAIN:-vexel-soft.dz}
       WEBMAIL_URL: ${WEBMAIL_URL:-https://mail.vexel-soft.dz}
       NETDATA_URL: ${NETDATA_URL:-https://netdata.vexel-soft.dz}
@@ -38,7 +38,7 @@ services:
       DEVICE_API_KEY: ${DEVICE_API_KEY:-}
       CHECKIN_ALLOWED_IPS: ${CHECKIN_ALLOWED_IPS:-}
       MAIL_ADMIN_URL: http://mail-admin:8080
-      MAIL_ADMIN_KEY: ${MAIL_ADMIN_KEY:-change-me-mail-admin}
+      MAIL_ADMIN_KEY: ${MAIL_ADMIN_KEY:?MAIL_ADMIN_KEY is required - run deploy/install.sh or set it in .env}
       TZ: ${TZ:-Africa/Algiers}
     volumes:
       - app_media:/app/media
@@ -150,7 +150,7 @@ services:
     build: ./mail-admin
     restart: unless-stopped
     environment:
-      MAIL_ADMIN_KEY: ${MAIL_ADMIN_KEY:-change-me-mail-admin}
+      MAIL_ADMIN_KEY: ${MAIL_ADMIN_KEY:?MAIL_ADMIN_KEY is required - run deploy/install.sh or set it in .env}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
 
