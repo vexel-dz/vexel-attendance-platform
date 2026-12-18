@@ -178,3 +178,23 @@ def test_erp_backoff_and_lan_policy():
     assert not erp.is_lan_url("https://demo.dolibarr.org")
     assert not erp.is_lan_url("ftp://10.0.0.1")
     assert not erp.is_lan_url("")
+
+
+def test_xlsx_writer_valid_zip_rtl_and_escaping():
+    import zipfile
+    from io import BytesIO
+
+    from services.xlsx import build_xlsx
+
+    content = build_xlsx(
+        [["Name", "Hours"], ["A <B> & C", 12], ["صالح", 3.5]], rtl=True
+    )
+    with zipfile.ZipFile(BytesIO(content)) as archive:
+        names = archive.namelist()
+        assert "xl/worksheets/sheet1.xml" in names
+        assert "[Content_Types].xml" in names
+        sheet = archive.read("xl/worksheets/sheet1.xml").decode()
+        assert 'rightToLeft="1"' in sheet
+        assert "A &lt;B&gt; &amp; C" in sheet
+        assert "<v>12</v>" in sheet
+        assert "صالح" in sheet

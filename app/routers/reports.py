@@ -26,6 +26,8 @@ from main import (
 )
 from models import Employee, LeaveRequest
 
+from services.xlsx import build_xlsx
+
 router = APIRouter()
 
 # Admin: reports + PDF statement + CSV export
@@ -173,6 +175,69 @@ def reports_csv(
     return Response(
         content="\ufeff" + buf.getvalue(),  # BOM so Excel opens UTF-8 correctly
         media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+XLSX_HEADERS = {
+    "ar": ["التاريخ", "الدخول", "الخروج", "الساعات", "التأخير", "الإضافي", "المصدر"],
+    "fr": ["Date", "Entrée", "Sortie", "Heures", "Retard", "Heures sup.", "Source"],
+    "en": ["Date", "Check-in", "Check-out", "Hours", "Late", "Overtime", "Source"],
+}
+
+
+@router.get("/admin/reports/xlsx")
+def reports_xlsx(
+    request: Request,
+    employee_id: int,
+    dfrom: str,
+    dto: str,
+    db: Session = Depends(get_db),
+):
+    admin = require_postmaster(request, db)
+    if not admin:
+        return redirect_login()
+    employee = db.get(Employee, employee_id)
+    if not employee:
+        return RedirectResponse("/admin/reports", status_code=303)
+    scope = department_scope_of(admin)
+    if scope and employee.department != scope:
+        return RedirectResponse("/admin/reports", status_code=303)
+
+    start, end = date.fromisoformat(dfrom), date.fromisoformat(dto)
+    rows, totals = report_rows(db, employee_id, start, end)
+    lang = request.session.get("lang") or admin.locale
+    lang = lang if lang in XLSX_HEADERS else "en"
+
+    data = [list(XLSX_HEADERS[lang])]
+    for row in rows:
+        data.append(
+            [
+                row.work_date.isoformat(),
+                row.check_in.strftime("%H:%M") if row.check_in else "",
+                row.check_out.strftime("%H:%M") if row.check_out else "",
+                format_hours(row_seconds(row)),
+                format_hours(late_seconds(row)),
+                format_hours(overtime_seconds(row)),
+                row.source,
+            ]
+        )
+    data.append(
+        [
+            "TOTAL",
+            "",
+            "",
+            format_hours(totals["worked"]),
+            format_hours(totals["late"]),
+            format_hours(totals["overtime"]),
+            "",
+        ]
+    )
+    content = build_xlsx(data, rtl=(lang == "ar"))
+    filename = f"statement_{employee.code}_{start.isoformat()}_{end.isoformat()}.xlsx"
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
