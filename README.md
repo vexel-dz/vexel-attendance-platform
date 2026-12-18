@@ -23,9 +23,11 @@ analytics/scorecards and encrypted database backups.
 | `mailserver` | ghcr.io/docker-mailserver/docker-mailserver | SMTP/IMAP mail server |
 | `roundcube` | roundcube/roundcubemail | Webmail UI |
 | `netdata` | netdata/netdata | Server monitoring |
-| `backup` | postgres:16-alpine | Daily DB backups (`--profile backup`) |
+| `backup` | postgres:16 | Daily **encrypted** DB backups (`--profile backup`, needs `BACKUP_KEY`) |
+| `anvil` | ghcr.io/foundry-rs/foundry | Optional local EVM node for Merkle anchoring (`--profile anchor`) |
 
-No Rust, no external CDN, no web fonts: the frontend is plain HTML/CSS/JS served locally.
+The frontend is plain HTML/CSS/JS served locally - no CDN, no web fonts. The
+only Rust component is the optional `usb-bridge/` for legacy USB scanners.
 
 ## Domains
 
@@ -50,11 +52,14 @@ images and pip packages; afterwards the platform is fully offline.
    git clone https://github.com/vexel-dz/vexel-attendance-platform.git
    cd vexel-attendance-platform
    ```
-2. **Create the secrets** - let the installer generate them:
+2. **Create the secrets** - run the technician installer (interactive menu,
+   offline or online) from the project root:
    ```bash
-   bash deploy/install.sh
+   ./install.sh        # Linux   (or: .\install.ps1 on Windows)
    ```
-   or do it by hand:
+   It generates `SECRET_KEY`, `DB_PASSWORD`, `DEVICE_API_KEY` and
+   `MAIL_ADMIN_KEY`, asks for the LAN IP, and starts the stack.
+   To do it by hand instead:
    ```bash
    cp .env.example .env
    # then edit .env and set real random values for SECRET_KEY
@@ -163,7 +168,14 @@ curl -X POST https://vexel-soft.dz/api/device/punch \
   -d '{"employee_code": "EMP-0001", "direction": "in"}'
 ```
 
-See `biometric-bridge/` for a bridge example that connects a vendor SDK to this API.
+See `biometric-bridge/` for a bridge example that connects a vendor SDK to this
+API, and `usb-bridge/` for the Rust WebSocket bridge for legacy USB scanners.
+
+- **Rotating QR / PIN fallback**: the kiosk shows a 15-second HMAC-SHA256 TOTP
+  code (`/kiosk/qr`) and accepts code + PIN when scanners or camera are down.
+- **Break & on-duty tracking**: kiosk endpoints for `break/start`,
+  `break/end` (break seconds are deducted automatically) and `on-duty`
+  missions. Kiosk browser tokens can be created in `/admin/kiosk-tokens`.
 
 If the POS is down, employees can still punch from their phone (employee app)
 or the postmaster can add a manual entry.
@@ -183,20 +195,47 @@ first login. Leave `AD_SERVER` empty to use only local accounts.
 ## Offline assets
 
 All frontend assets are local files in `app/static/` (CSS, JS, SVG logos) - no
-CDN, no web fonts, no third-party JS libraries. For a fully offline install,
-export the Docker images on a machine with internet:
+CDN, no web fonts, no third-party JS libraries.
+
+For a fully air-gapped install, export the complete bundle on a machine with
+internet + Docker:
 
 ```bash
-docker compose build
-bash deploy/export-images.sh
-# copy deploy/images/ to the server, then:
-for f in deploy/images/*.tar; do sudo docker load -i "$f"; done
-docker compose up -d --no-build
+# Linux build machine
+./scripts/export-offline-bundle.sh
+# Windows build machine (PowerShell)
+.\scripts\export-offline-bundle.ps1
 ```
 
-## Backups
+Copy `dist/` to a USB drive, then on the offline server:
 
 ```bash
-docker compose --profile backup up -d     # daily pg_dump, 14 days retention
-# mail data lives in the mail_data / mail_state volumes
+./install.sh --offline
 ```
+
+## Anchoring (optional, local only)
+
+With the `anchor` profile running (`ANVIL_RPC_URL=http://anvil:8545` in `.env`),
+the app anchors the audit-chain Merkle root on the local Anvil node every hour
+(`ANCHOR_INTERVAL_SECS`, default 3600). No public RPC is ever used.
+
+```bash
+docker compose -f compose.tools.yml --profile anchor up -d anvil
+```
+
+## Backups (encrypted)
+
+```bash
+docker compose --profile backup up -d     # daily encrypted pg_dump, 14 days retention
+```
+
+Set `BACKUP_KEY` in `.env` (`openssl rand -hex 32`) - the backup profile refuses
+to run without it. Restore one dump:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -in db_<stamp>.sql.gz.enc -pass env:BACKUP_KEY \
+  | gunzip | docker compose exec -T db psql -U attendance -d attendance
+```
+
+Mail data lives in the `mail_data` / `mail_state` volumes; Anvil state in the
+`anvil_data` volume.
