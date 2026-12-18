@@ -101,7 +101,7 @@ services:
   # ------------------------------------------------------------------
   usb-bridge:
     profiles: ["usb-bridge"]
-    build: ./usb-bridge
+    build: ../usb-bridge
     restart: unless-stopped
     ports:
       - "8765:8765"

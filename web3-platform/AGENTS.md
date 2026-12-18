@@ -12,7 +12,7 @@ audit log. Everything runs in Docker; nothing reaches the internet at runtime.
 | Backend / DB | `backend/` | Rust + Axum 0.8 + SQLx 0.8, SQLite in WAL mode (`src/db.rs`), migrations embedded from `migrations/`, hash-chained audit log (`src/audit.rs`), Merkle tree + proofs (`src/merkle.rs`), REST + WebSocket presence (`src/routes/`). Enterprise modules: `rbac.rs` (5 roles), `time_engine.rs` (overnight shifts, grace, overtime tiers), `auth/oidc.rs` (Casdoor SSO), `erp/` (Dolibarr/Odoo + outbox), `settings.rs` (encrypted secrets), `fencing.rs` (LAN subnets), `backups.rs` (encrypted backups), `totp.rs` (kiosk QR). |
 | Local Web3 / Contracts | `contracts/` | `AttendanceMerkleRegistry.sol` (append-only Merkle root registry) on a local Anvil node (`anvil` service, chain 31337). Deployed by the one-shot `contract-deploy` service; address lands in the shared volume. The alloy anchor worker (`backend/src/anchor.rs`) anchors hourly roots on-chain. |
 | Attendance check-in flow | kiosk -> backend | Browser (any phone/PC/tablet) -> `POST /api/attendance/punch` -> SQLite row + audit hash chain entry -> WebSocket presence event -> receipt hash returned. Hourly: audit leaves -> Merkle root -> anchored on the local chain -> admin UI verifies proofs. |
-| USB bridge | `usb-bridge/` | Optional Rust service (hidapi) streaming legacy scanner reports over `ws://<host>:8765`. |
+| USB bridge | `../usb-bridge/` (repository root) | Optional Rust service (hidapi) streaming legacy scanner reports over `ws://<host>:8765`. |
 
 ## Port map
 
