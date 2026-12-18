@@ -5,17 +5,12 @@ check-in/check-out, manual entries, leave management, period reports with PDF
 statements and CSV export, company webmail, and server monitoring.
 UI in **FR / EN / AR** (Arabic is RTL), branded VEXEL SOFT.
 
-Merged integrity & enterprise suite on top of the original platform:
-hash-chained audit log with `/admin/audit?verify=1`, Merkle root/proof service,
-5-tier RBAC with department scoping, Casdoor SSO, Dolibarr/Odoo ERP outbox,
-localized XLSX export, rotating TOTP kiosk QR, kiosk tokens, break/on-duty
-tracking, print-ready HTML/PDF statements and analytics/scorecards.
-Not yet merged: on-chain Merkle anchoring (needs a web3 dependency in the app
-image), encrypted Postgres backups, USB bridge, technician installer menu.
-
-> A second, self-contained stack (React + Rust/Axum + local Anvil EVM with
-> Merkle audit anchoring, trilingual UI) lives in [`web3-platform/`](web3-platform/README.md).
-> This README covers the original FastAPI platform.
+Enterprise/integrity suite on top of the attendance core: hash-chained audit
+log with `/admin/audit?verify=1`, Merkle root/proof service with optional
+Anvil on-chain anchoring, 5-tier RBAC with department scoping, Casdoor SSO,
+Dolibarr/Odoo ERP outbox, localized CSV/XLSX exports, rotating TOTP kiosk QR,
+kiosk tokens, break/on-duty tracking, print-ready HTML/PDF statements,
+analytics/scorecards and encrypted database backups.
 
 ## Stack (everything in Docker)
 

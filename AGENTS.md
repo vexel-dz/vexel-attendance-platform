@@ -1,21 +1,29 @@
 # AGENTS.md
 
-## Repository layout (fusion)
+Single unified repository for the Vexel attendance platform: FastAPI portal +
+employee web app + Postgres, every service in Docker, designed for a LAN with
+no internet access.
 
-One repository, one product, two codebases:
+## Layout
 
-- **Root** - the operational FastAPI attendance platform. This is the
-  production base (mail, devices, AD, PDF reports, FR/EN/AR UI).
-- **`web3-platform/`** - the Rust/Axum + React + Anvil enterprise suite. It is
-  the reference implementation for the integrity/enterprise features being
-  merged into the root platform.
+| Path | Contents |
+|---|---|
+| `app/` | FastAPI backend (routers, services, migrations, tests, templates, translations) |
+| `employee-app/` | Employee self-service web app (proxy to `/api/v1`) |
+| `mail/`, `mail-admin/`, `roundcube/` | Mail server, mailbox API, webmail |
+| `nginx/`, `dns/`, `netdata/` | Reverse proxy, LAN DNS, monitoring |
+| `deploy/` | Deployment scripts (install, deploy, certs, mailbox, restore test) |
+| `usb-bridge/` | Rust USB fingerprint bridge for legacy scanners |
+| `install.sh` / `install.ps1` | Technician installers (offline USB bundle / online build) |
+| `scripts/export-offline-bundle.*` | Air-gapped bundle exporters (Linux + Windows) |
 
-Merged into the root platform so far:
+## Integrity & enterprise layer (already in the root platform)
 
 - Hash-chained audit log (`audit_log.prev_hash` / `hash`, migration
   `0011_audit_chain`) with the `/admin/audit?verify=1` chain verifier.
-- Merkle root / proof service (`app/services/merkle.py`) - same algorithm as
-  the Rust implementation, so proofs verify on both sides.
+- Merkle root / proof service (`app/services/merkle.py`) and optional Anvil
+  on-chain anchoring (`app/services/anchor.py`, `anvil` service in
+  `compose.tools.yml`, profile `anchor`).
 - 5-tier RBAC groups + `DeptSupervisor` department scoping (`0012_rbac_scope`).
 - Casdoor OIDC SSO with PKCE and encrypted settings (`0013_app_settings`).
 - Dolibarr/Odoo ERP connector + outbox worker (`0014_erp_outbox`).
@@ -23,14 +31,7 @@ Merged into the root platform so far:
 - Rotating TOTP kiosk QR, kiosk tokens, break/on-duty tracking
   (`0015_kiosk_tracking`).
 - Print-ready HTML/PDF statements and analytics/scorecards.
-
-Still only in the Rust suite: on-chain Merkle anchoring, encrypted Postgres
-backups, USB bridge, React UI, technician installer menu.
-
-## Other agent instructions
-
-A second `AGENTS.md` in `web3-platform/` covers that stack (offline/LAN rules,
-i18n, ports, commands). When working inside `web3-platform/`, follow both.
+- Encrypted Postgres backups (openssl AES-256, backup profile).
 
 
 Vexel Soft attendance platform - FastAPI portal + employee web app + Postgres,
