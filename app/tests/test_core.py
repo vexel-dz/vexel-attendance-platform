@@ -106,3 +106,27 @@ def test_merkle_root_and_proof():
         assert verify_proof(leaf, merkle_proof(leaves, i), root)
     assert not verify_proof(leaves[0], merkle_proof(leaves, 1), root)
     assert merkle_root([]) == "0" * 64
+
+
+def test_rbac_role_groups_and_department_scope():
+    from models import User
+
+    def make(role, scope=None):
+        return User(id=1, email="x@y", password_hash="x", role=role, department_scope=scope)
+
+    # legacy postmaster still maps to the top tier
+    assert app_main.is_superadmin(make("postmaster"))
+    assert app_main.is_superadmin(make("SuperAdmin"))
+    assert app_main.is_staff(make("HRAdmin"))
+    assert app_main.is_staff(make("DeptSupervisor"))
+    assert app_main.is_staff(make("PayrollOfficer"))
+    assert app_main.is_approver(make("DeptSupervisor"))
+    assert app_main.is_payroll(make("PayrollOfficer"))
+    assert app_main.is_member(make("Member"))
+    assert app_main.is_member(make("employee"))
+    assert not app_main.is_staff(make("Member"))
+
+    # department scoping only applies to DeptSupervisor
+    assert app_main.department_scope(make("DeptSupervisor", "Sales")) == "Sales"
+    assert app_main.department_scope(make("HRAdmin", "Sales")) is None
+    assert app_main.department_scope(make("Member")) is None

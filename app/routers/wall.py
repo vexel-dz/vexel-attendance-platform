@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import get_db
-from main import redirect_login, render, require_postmaster
+from main import department_scope as department_scope_of, redirect_login, render, require_postmaster
 from models import Attendance, Employee, LeaveRequest
 
 router = APIRouter()
@@ -15,13 +15,14 @@ router = APIRouter()
 
 @router.get("/api/v1/wall")
 def api_wall(request: Request, db: Session = Depends(get_db)):
-    if not require_postmaster(request, db):
+    admin = require_postmaster(request, db)
+    if not admin:
         return JSONResponse({"error": "unauthorized"}, status_code=401)
-    employees = (
-        db.execute(select(Employee).where(Employee.is_active).order_by(Employee.last_name))
-        .scalars()
-        .all()
-    )
+    scope = department_scope_of(admin)
+    employees_query = select(Employee).where(Employee.is_active).order_by(Employee.last_name)
+    if scope:
+        employees_query = employees_query.where(Employee.department == scope)
+    employees = db.execute(employees_query).scalars().all()
     today = date.today()
     today_rows = db.execute(select(Attendance).where(Attendance.work_date == today)).scalars().all()
     by_employee: dict = defaultdict(list)

@@ -13,6 +13,7 @@ from database import get_db
 from i18n import is_rtl, translator
 from main import (
     BASE_DIR,
+    department_scope as department_scope_of,
     expected_seconds,
     format_hours,
     format_signed,
@@ -37,13 +38,14 @@ def reports_page(
     dto: str | None = None,
     db: Session = Depends(get_db),
 ):
-    if not require_postmaster(request, db):
+    admin = require_postmaster(request, db)
+    if not admin:
         return redirect_login()
-    employees = (
-        db.execute(select(Employee).order_by(Employee.last_name))
-        .scalars()
-        .all()
-    )
+    scope = department_scope_of(admin)
+    employees_query = select(Employee).order_by(Employee.last_name)
+    if scope:
+        employees_query = employees_query.where(Employee.department == scope)
+    employees = db.execute(employees_query).scalars().all()
     rows = None
     total = None
     employee = None
@@ -53,6 +55,8 @@ def reports_page(
     diff_fmt = None
     if employee_id and dfrom and dto:
         employee = db.get(Employee, employee_id)
+        if scope and employee and employee.department != scope:
+            return RedirectResponse("/admin/reports", status_code=303)
         start_d, end_d = date.fromisoformat(dfrom), date.fromisoformat(dto)
         rows, totals = report_rows(db, employee_id, start_d, end_d)
         total = format_hours(totals["worked"])
@@ -95,6 +99,9 @@ def reports_pdf(
     employee = db.get(Employee, employee_id)
     if not employee:
         return RedirectResponse("/admin/reports", status_code=303)
+    scope = department_scope_of(admin)
+    if scope and employee.department != scope:
+        return RedirectResponse("/admin/reports", status_code=303)
 
     start, end = date.fromisoformat(dfrom), date.fromisoformat(dto)
     rows, totals = report_rows(db, employee_id, start, end)
@@ -132,10 +139,14 @@ def reports_csv(
     dto: str,
     db: Session = Depends(get_db),
 ):
-    if not require_postmaster(request, db):
+    admin = require_postmaster(request, db)
+    if not admin:
         return redirect_login()
     employee = db.get(Employee, employee_id)
     if not employee:
+        return RedirectResponse("/admin/reports", status_code=303)
+    scope = department_scope_of(admin)
+    if scope and employee.department != scope:
         return RedirectResponse("/admin/reports", status_code=303)
     start, end = date.fromisoformat(dfrom), date.fromisoformat(dto)
     rows, totals = report_rows(db, employee_id, start, end)
@@ -168,7 +179,8 @@ def reports_csv(
 
 @router.get("/admin/payroll")
 def payroll_csv(request: Request, month: str | None = None, db: Session = Depends(get_db)):
-    if not require_postmaster(request, db):
+    admin = require_postmaster(request, db)
+    if not admin:
         return redirect_login()
     month = month or date.today().strftime("%Y-%m")
     year, mon = (int(part) for part in month.split("-"))
@@ -181,6 +193,9 @@ def payroll_csv(request: Request, month: str | None = None, db: Session = Depend
         ["code", "name", "department", "days_worked", "hours", "late", "overtime", "overtime_approved", "overtime_pending", "leave_days_approved"]
     )
     employees = db.execute(select(Employee).order_by(Employee.last_name)).scalars().all()
+    scope = department_scope_of(admin)
+    if scope:
+        employees = [e for e in employees if e.department == scope]
     for emp in employees:
         rows, totals = report_rows(db, emp.id, first, last)
         approved_ot = sum(overtime_seconds(r) for r in rows if r.overtime_status == "approved")

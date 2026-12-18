@@ -66,6 +66,8 @@ class User(Base):
     locale: Mapped[str] = mapped_column(String(5), default="fr")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), nullable=True)
+    # DeptSupervisor scoping: department name this account supervises.
+    department_scope: Mapped[str | None] = mapped_column(String(100), nullable=True)
     totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

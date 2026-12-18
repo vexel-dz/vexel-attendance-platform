@@ -7,13 +7,16 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from main import (
+    ROLE_CHOICES,
     audit_log,
     current_user,
+    department_scope as department_scope_of,
     leave_balance,
     notify,
     redirect_login,
     render,
     require_postmaster,
+    require_superadmin,
     send_mail,
 )
 from models import DeviceEvent, DeviceKey, LeaveRequest, User
@@ -92,13 +95,17 @@ def leave_request(
 # --------------------------------------------------------------------------
 @router.get("/admin/leaves", response_class=HTMLResponse)
 def admin_leaves(request: Request, db: Session = Depends(get_db)):
-    if not require_postmaster(request, db):
+    admin = require_postmaster(request, db)
+    if not admin:
         return redirect_login()
     rows = (
         db.execute(select(LeaveRequest).order_by(LeaveRequest.status, LeaveRequest.created_at.desc()))
         .scalars()
         .all()
     )
+    scope = department_scope_of(admin)
+    if scope:
+        rows = [r for r in rows if r.employee and r.employee.department == scope]
     return render(request, db, "admin_leaves.html", rows=rows)
 
 
@@ -111,6 +118,9 @@ def leave_decide(leave_id: int, decision: str, request: Request, db: Session = D
         return RedirectResponse("/admin/leaves", status_code=303)
     leave = db.get(LeaveRequest, leave_id)
     if leave:
+        scope = department_scope_of(admin)
+        if scope and (not leave.employee or leave.employee.department != scope):
+            return redirect_login()
         leave.status = "approved" if decision == "approve" else "rejected"
         leave.decided_by = admin.id
         leave.decided_at = datetime.now()
@@ -156,7 +166,7 @@ def users_page(request: Request, db: Session = Depends(get_db)):
     if not require_superadmin(request, db):
         return redirect_login()
     users = db.execute(select(User).order_by(User.email)).scalars().all()
-    return render(request, db, "users.html", users=users, roles=["postmaster", "manager", "employee"])
+    return render(request, db, "users.html", users=users, roles=ROLE_CHOICES)
 
 
 @router.post("/admin/users/{user_id}/role")
@@ -165,10 +175,28 @@ def user_set_role(user_id: int, request: Request, role: str = Form(...), db: Ses
     if not admin:
         return redirect_login()
     target = db.get(User, user_id)
-    if target and target.id != admin.id and role in ("postmaster", "manager", "employee"):
+    if target and target.id != admin.id and role in ROLE_CHOICES:
         target.role = role
         db.commit()
         audit_log(db, admin, "user_role", f"{target.email} -> {role}")
+    return RedirectResponse("/admin/users", status_code=303)
+
+
+@router.post("/admin/users/{user_id}/scope")
+def user_set_scope(
+    user_id: int,
+    request: Request,
+    department_scope: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    admin = require_superadmin(request, db)
+    if not admin:
+        return redirect_login()
+    target = db.get(User, user_id)
+    if target:
+        target.department_scope = department_scope.strip() or None
+        db.commit()
+        audit_log(db, admin, "user_scope", f"{target.email} -> {target.department_scope}")
     return RedirectResponse("/admin/users", status_code=303)
 
 

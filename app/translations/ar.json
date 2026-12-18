@@ -292,4 +292,9 @@
   "email_invalid": "بريد إلكتروني غير صحيح.",
   "verify_chain": "تحقق من سلسلة التدقيق",
   "chain_ok": "تم التحقق من سلسلة التدقيق",
-  "chain_tampered": "تم العبث بسلسلة التدقيق"}
+  "chain_tampered": "تم العبث بسلسلة التدقيق",
+  "role_SuperAdmin": "مدير أعلى",
+  "role_HRAdmin": "مدير الموارد البشرية",
+  "role_DeptSupervisor": "مشرف القسم",
+  "role_PayrollOfficer": "مسؤول الرواتب",
+  "role_Member": "عضو"}

@@ -16,6 +16,10 @@
           </select>
           <button class="btn btn-sm">{{ t('save') }}</button>
         </form>
+        <form method="post" action="/admin/users/{{ u.id }}/scope" style="display:flex;gap:6px;margin-top:6px">
+          <input name="department_scope" value="{{ u.department_scope or '' }}" placeholder="{{ t('department') }}" style="max-width:190px">
+          <button class="btn btn-sm">{{ t('save') }}</button>
+        </form>
       </td>
       <td>
         <form method="post" action="/admin/users/{{ u.id }}/active">

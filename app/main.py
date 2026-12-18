@@ -228,30 +228,77 @@ def redirect_login() -> RedirectResponse:
     return RedirectResponse("/login", status_code=303)
 
 
+# 5-tier RBAC groups (legacy roles kept so existing accounts keep working).
+ROLE_GROUP_SUPERADMIN = {"postmaster", "SuperAdmin"}
+ROLE_GROUP_HR = {"postmaster", "SuperAdmin", "manager", "HRAdmin"}
+ROLE_GROUP_APPROVER = ROLE_GROUP_HR | {"DeptSupervisor"}
+ROLE_GROUP_PAYROLL = ROLE_GROUP_HR | {"PayrollOfficer"}
+ROLE_GROUP_MEMBER = {"employee", "Member"}
+ROLE_GROUP_STAFF = ROLE_GROUP_APPROVER | {"PayrollOfficer"}
+ROLE_CHOICES = [
+    "postmaster",
+    "SuperAdmin",
+    "manager",
+    "HRAdmin",
+    "DeptSupervisor",
+    "PayrollOfficer",
+    "employee",
+    "Member",
+]
+
+ADMIN_ONLY_PREFIXES = (
+    "/admin/employees",
+    "/admin/users",
+    "/admin/shifts",
+    "/admin/holidays",
+    "/admin/audit",
+    "/admin/devices",
+)
+
+
+def is_superadmin(user: User | None) -> bool:
+    return bool(user and user.role in ROLE_GROUP_SUPERADMIN)
+
+
+def is_staff(user: User | None) -> bool:
+    return bool(user and user.role in ROLE_GROUP_STAFF)
+
+
+def is_approver(user: User | None) -> bool:
+    return bool(user and user.role in ROLE_GROUP_APPROVER)
+
+
+def is_payroll(user: User | None) -> bool:
+    return bool(user and user.role in ROLE_GROUP_PAYROLL)
+
+
+def is_member(user: User | None) -> bool:
+    return bool(user and user.role in ROLE_GROUP_MEMBER)
+
+
+def department_scope(user: User | None) -> str | None:
+    """Department a DeptSupervisor is scoped to (None = unrestricted)."""
+    if user and user.role == "DeptSupervisor":
+        return user.department_scope
+    return None
+
+
 def require_postmaster(request: Request, db: Session) -> User | None:
-    """Staff access: postmaster (everything) or manager (except admin-only sections)."""
+    """Staff access: super admins everything; HR/approvers/payroll except admin-only sections."""
     user = current_user(request, db)
     if not user:
         return None
-    if user.role == "postmaster":
+    if user.role in ROLE_GROUP_SUPERADMIN:
         return user
-    if user.role == "manager":
-        blocked = (
-            "/admin/employees",
-            "/admin/users",
-            "/admin/shifts",
-            "/admin/holidays",
-            "/admin/audit",
-            "/admin/devices",
-        )
-        if not any(request.url.path.startswith(prefix) for prefix in blocked):
+    if user.role in ROLE_GROUP_STAFF:
+        if not any(request.url.path.startswith(prefix) for prefix in ADMIN_ONLY_PREFIXES):
             return user
     return None
 
 
 def require_superadmin(request: Request, db: Session) -> User | None:
     user = current_user(request, db)
-    return user if user and user.role == "postmaster" else None
+    return user if is_superadmin(user) else None
 
 
 # Pending face scans (in memory, short lived): user id -> (timestamp, histogram)
@@ -597,8 +644,12 @@ def dashboard(request: Request, dept: str | None = None, on_leave: int = 0, db: 
     if not user:
         return redirect_login()
 
-    if user.role in ("postmaster", "manager"):
-        employee_count = db.scalar(select(func.count(Employee.id))) or 0
+    if is_staff(user):
+        scope = department_scope(user)
+        employee_count_query = select(func.count(Employee.id))
+        if scope:
+            employee_count_query = employee_count_query.where(Employee.department == scope)
+        employee_count = db.scalar(employee_count_query) or 0
         today_rows = (
             db.execute(select(Attendance).where(Attendance.work_date == date.today()))
             .scalars()
@@ -607,8 +658,12 @@ def dashboard(request: Request, dept: str | None = None, on_leave: int = 0, db: 
         departments = [
             d for d in db.execute(select(Employee.department).distinct()).scalars().all() if d
         ]
+        if scope:
+            departments = [d for d in departments if d == scope]
         if dept:
             today_rows = [r for r in today_rows if r.employee.department == dept]
+        if scope:
+            today_rows = [r for r in today_rows if r.employee and r.employee.department == scope]
         open_count = sum(1 for r in today_rows if r.check_in and not r.check_out)
         late_count = sum(1 for r in today_rows if late_seconds(r) > 0)
         pending_leaves = (

@@ -292,4 +292,9 @@
   "email_invalid": "Invalid email address.",
   "verify_chain": "Verify audit chain",
   "chain_ok": "Audit chain verified",
-  "chain_tampered": "AUDIT CHAIN TAMPERED"}
+  "chain_tampered": "AUDIT CHAIN TAMPERED",
+  "role_SuperAdmin": "Super admin",
+  "role_HRAdmin": "HR admin",
+  "role_DeptSupervisor": "Department supervisor",
+  "role_PayrollOfficer": "Payroll officer",
+  "role_Member": "Member"}
