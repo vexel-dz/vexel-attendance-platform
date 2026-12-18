@@ -185,6 +185,10 @@ def on_startup() -> None:
     import erp as erp_engine
 
     erp_engine.spawn_worker()
+    if os.environ.get("ANVIL_RPC_URL"):
+        from services import anchor as anchor_service
+
+        anchor_service.spawn_worker()
 
 
 # --------------------------------------------------------------------------

@@ -239,3 +239,14 @@ def test_print_statement_renders_pdf_offline():
     assert 'dir="rtl"' in html
     pdf = HTML(string=html).write_pdf()
     assert pdf[:5] == b"%PDF-"
+
+
+def test_anchor_validates_root():
+    from services.anchor import anchor_root
+
+    for bad in ("", "zz", "ab" * 31, "0x" + "zz" * 32):
+        try:
+            anchor_root(bad, rpc_url="http://127.0.0.1:1")
+            raise AssertionError(f"accepted invalid root: {bad!r}")
+        except ValueError:
+            pass

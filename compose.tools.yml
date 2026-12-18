@@ -51,5 +51,22 @@ networks:
     name: vexel-attendance_default
     external: true
 
+  # Optional local EVM node for Merkle root anchoring (profile "anchor").
+  # Start with:  docker compose -f compose.tools.yml --profile anchor up -d anvil
+  # The app anchors automatically when ANVIL_RPC_URL is set (e.g. http://anvil:8545).
+  anvil:
+    profiles: ["anchor"]
+    image: ghcr.io/foundry-rs/foundry:latest
+    entrypoint: ["anvil"]
+    command:
+      - "--host=0.0.0.0"
+      - "--port=8545"
+      - "--chain-id=31337"
+      - "--state=/data/state.json"
+      - "--state-interval=5"
+    volumes:
+      - anvil_data:/data
+
 volumes:
   backups:
+  anvil_data:
