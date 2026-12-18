@@ -19,22 +19,30 @@ services:
       - /dev/ttyUSB0:/dev/ttyUSB0
     command: ["--source", "auto"]
 
-  # Daily database backups, 14 days retention.
+  # Daily encrypted database backups, 14 days retention.
+  # Requires BACKUP_KEY in .env (openssl rand -hex 32).
+  # Restore: openssl enc -d -aes-256-cbc -pbkdf2 -in db_X.sql.gz.enc -pass env:BACKUP_KEY | gunzip | psql ...
   backup:
     profiles: ["backup"]
-    image: postgres:16-alpine
+    image: postgres:16
     restart: unless-stopped
     environment:
       PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required - set it in .env}
+      BACKUP_KEY: ${BACKUP_KEY:-}
       TZ: ${TZ:-Africa/Algiers}
     volumes:
       - backups:/backups
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        if [ -z "$$BACKUP_KEY" ]; then echo "BACKUP_KEY is required for encrypted backups" >&2; exit 1; fi
         while true; do
-          pg_dump -h db -U ${DB_USER:-attendance} ${DB_NAME:-attendance} > /backups/db_$$(date +%Y-%m-%d_%H%M).sql
-          find /backups -name 'db_*.sql' -mtime +14 -delete
+          STAMP=$$(date +%Y-%m-%d_%H%M)
+          pg_dump -h db -U ${DB_USER:-attendance} ${DB_NAME:-attendance} \
+            | gzip -9 \
+            | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_KEY \
+            > /backups/db_$$STAMP.sql.gz.enc
+          find /backups -name 'db_*.enc' -mtime +14 -delete
           sleep 86400
         done
 
