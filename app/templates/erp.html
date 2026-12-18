@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('erp_settings') }}</h1>
+<div class="card">
+  {% if saved %}
+  <div class="alert {{ 'alert-ok' if saved == '1' else 'alert-error' }}">{{ saved }}</div>
+  {% endif %}
+  <form method="post" action="/admin/erp/save" class="form">
+    <label>{{ t('erp_mode') }}
+      <select name="mode">
+        {% for mode in ['disabled', 'dolibarr', 'odoo'] %}
+        <option value="{{ mode }}" {{ 'selected' if cfg.mode == mode }}>{{ mode }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>{{ t('erp_url') }}<input name="url" value="{{ cfg.url }}" placeholder="http://10.10.10.50:8000"></label>
+    <label>{{ t('erp_api_key') }}<input name="api_key" value="{{ cfg.api_key }}"></label>
+    <label>{{ t('erp_db') }}<input name="db_name" value="{{ cfg.db_name }}" placeholder="Odoo database"></label>
+    <label>{{ t('erp_login') }}<input name="login" value="{{ cfg.login }}"></label>
+    <button class="btn btn-primary">{{ t('erp_save') }}</button>
+  </form>
+  <div class="langs" style="margin-top:12px">
+    <a href="#" onclick="erpTest();return false">{{ t('erp_test') }}</a>
+    <form method="post" action="/admin/erp/import" style="display:inline"><button class="btn btn-sm">{{ t('erp_import') }}</button></form>
+    <form method="post" action="/admin/erp/retry" style="display:inline"><button class="btn btn-sm">{{ t('erp_retry') }}</button></form>
+  </div>
+  <p class="muted" id="erp-test-result" style="margin-top:8px"></p>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>{{ t('erp_outbox') }}
+    <span class="badge">{{ summary.get('pending', 0) }} pending</span>
+    <span class="badge badge-approved">{{ summary.get('sent', 0) }} sent</span>
+    <span class="badge badge-rejected">{{ summary.get('failed', 0) }} failed</span>
+  </h2>
+  <table class="table">
+    <thead><tr><th>#</th><th>{{ t('erp_event') }}</th><th>{{ t('erp_status') }}</th><th>{{ t('erp_attempts') }}</th><th>{{ t('erp_error') }}</th></tr></thead>
+    <tbody>
+    {% for row in outbox %}
+      <tr>
+        <td>{{ row.id }}</td>
+        <td><span class="badge">{{ row.event }}</span></td>
+        <td>{{ row.status }}</td>
+        <td>{{ row.attempts }}</td>
+        <td class="muted">{{ row.last_error or '' }}</td>
+      </tr>
+    {% endfor %}
+    {% if not outbox %}<tr><td colspan="5" class="muted">{{ t('no_entries') }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+function erpTest() {
+  var el = document.getElementById('erp-test-result');
+  el.textContent = '...';
+  fetch('/admin/erp/test').then(function (r) { return r.json(); }).then(function (data) {
+    el.textContent = data.ok ? ('OK · ' + data.mode + ' · ' + data.latency_ms + ' ms') : ('FAIL · ' + (data.error || ''));
+  }).catch(function (err) { el.textContent = 'FAIL · ' + err; });
+}
+</script>
+{% endblock %}

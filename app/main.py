@@ -182,6 +182,9 @@ def seed_postmaster() -> None:
 def on_startup() -> None:
     if os.environ.get("DIGEST_ENABLED", "1") == "1":
         threading.Thread(target=digest_loop, daemon=True).start()
+    import erp as erp_engine
+
+    erp_engine.spawn_worker()
 
 
 # --------------------------------------------------------------------------
@@ -973,3 +976,5 @@ from routers.notifications import router as notifications_router
 app.include_router(notifications_router)
 from routers.sso import router as sso_router
 app.include_router(sso_router)
+from routers.erp import router as erp_router
+app.include_router(erp_router)

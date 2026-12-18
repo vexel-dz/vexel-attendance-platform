@@ -162,3 +162,19 @@ def test_sso_secret_encryption_pkce_and_role_mapping():
     assert sso.department_from_claims({"department": "Sales"}) == "Sales"
     assert sso.department_from_claims({"groups": ["G1", "G2"]}) == "G1"
     assert sso.department_from_claims({}) is None
+
+
+def test_erp_backoff_and_lan_policy():
+    import erp
+
+    assert erp.backoff_seconds(1) == 30
+    assert erp.backoff_seconds(2) == 60
+    assert erp.backoff_seconds(3) == 120
+    assert erp.backoff_seconds(20) == 3600  # capped
+
+    assert erp.is_lan_url("http://10.10.10.50:8000")
+    assert erp.is_lan_url("http://erp.vexel-soft.dz")
+    assert erp.is_lan_url("http://localhost:8069")
+    assert not erp.is_lan_url("https://demo.dolibarr.org")
+    assert not erp.is_lan_url("ftp://10.0.0.1")
+    assert not erp.is_lan_url("")
