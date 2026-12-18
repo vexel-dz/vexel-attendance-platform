@@ -12,7 +12,13 @@ from i18n import LANGS
 from main import (ad_authenticate, audit_log, client_ip, current_user, login_blocked, login_failed, login_succeeded, next_employee_code, normalize_login, redirect_login, render)
 from models import Employee, User
 
+import sso
+
 router = APIRouter()
+
+
+def _login_render(request: Request, db: Session, error: str | None):
+    return render(request, db, "login.html", error=error, sso_enabled=sso.load_config(db)["enabled"])
 
 
 # Auth
@@ -21,7 +27,7 @@ router = APIRouter()
 def login_page(request: Request, db: Session = Depends(get_db)):
     if current_user(request, db):
         return RedirectResponse("/", status_code=303)
-    return render(request, db, "login.html", error=None)
+    return _login_render(request, db, None)
 
 
 @router.post("/login")
@@ -34,7 +40,7 @@ def login_submit(
     email = normalize_login(email)
     limit_key = f"{client_ip(request)}:{email}"
     if login_blocked(limit_key):
-        return render(request, db, "login.html", error="too_many_attempts")
+        return _login_render(request, db, "too_many_attempts")
 
     user = db.scalar(select(User).where(User.email == email))
     valid = bool(user and user.is_active and verify_password(password, user.password_hash))
@@ -61,7 +67,7 @@ def login_submit(
 
     if not valid or user is None:
         login_failed(limit_key)
-        return render(request, db, "login.html", error="invalid_credentials")
+        return _login_render(request, db, "invalid_credentials")
     login_succeeded(limit_key)
     if user.totp_secret:
         request.session["pending_uid"] = user.id

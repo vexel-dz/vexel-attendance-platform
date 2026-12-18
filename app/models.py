@@ -220,3 +220,12 @@ class DeviceEvent(Base):
     kind: Mapped[str] = mapped_column(String(20))  # punch | register
     detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
     ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+
+
+class AppSetting(Base):
+    """Runtime settings (SSO/ERP config), secrets stored encrypted."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")

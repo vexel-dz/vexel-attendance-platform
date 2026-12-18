@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('sso_settings') }}</h1>
+<div class="card">
+  {% if saved %}
+  <div class="alert {{ 'alert-ok' if saved == '1' else 'alert-error' }}">{{ t('saved') if saved == '1' else saved }}</div>
+  {% endif %}
+  <form method="post" action="/admin/sso/save" class="form">
+    <label style="flex-direction:row;align-items:center;gap:8px">
+      <input type="checkbox" name="enabled" value="1" {{ 'checked' if cfg.enabled }}> {{ t('sso_enabled') }}
+    </label>
+    <label>{{ t('sso_provider') }}<input name="provider_name" value="{{ cfg.provider_name }}"></label>
+    <label>{{ t('sso_issuer') }}<input name="issuer_url" value="{{ cfg.issuer_url }}" placeholder="http://casdoor.vexel-soft.dz"></label>
+    <label>{{ t('sso_client_id') }}<input name="client_id" value="{{ cfg.client_id }}"></label>
+    <label>{{ t('sso_client_secret') }}<input name="client_secret" value="{{ cfg.client_secret }}"></label>
+    <label>{{ t('sso_redirect_uri') }}<input name="redirect_uri" value="{{ cfg.redirect_uri }}" placeholder="{{ request.base_url }}sso/callback"></label>
+    <label>{{ t('sso_role_claim') }}<input name="role_claim" value="{{ cfg.role_claim }}"></label>
+    <label>{{ t('sso_role_map') }}<textarea name="role_map" rows="5">{{ cfg.role_map | tojson }}</textarea></label>
+    <label>{{ t('sso_default_role') }}<input name="default_role" value="{{ cfg.default_role }}"></label>
+    <button class="btn btn-primary">{{ t('sso_save') }}</button>
+  </form>
+  <p class="muted" style="margin-top:10px">{{ t('sso_callback_hint') }}: {{ request.base_url }}sso/callback</p>
+</div>
+{% endblock %}

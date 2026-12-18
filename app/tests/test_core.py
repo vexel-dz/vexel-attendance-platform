@@ -130,3 +130,35 @@ def test_rbac_role_groups_and_department_scope():
     assert app_main.department_scope(make("DeptSupervisor", "Sales")) == "Sales"
     assert app_main.department_scope(make("HRAdmin", "Sales")) is None
     assert app_main.department_scope(make("Member")) is None
+
+
+def test_sso_secret_encryption_pkce_and_role_mapping():
+    import base64
+    import hashlib
+
+    import sso
+
+    stored = sso.encrypt_secret("client-secret-123")
+    assert stored.startswith("enc1:")
+    assert "client-secret-123" not in stored
+    assert sso.decrypt_secret(stored) == "client-secret-123"
+    # corrupted or truncated ciphertext fails closed
+    assert sso.decrypt_secret("enc1:AAAA") == ""
+    assert sso.decrypt_secret(stored[:-4] + "AAAA") == ""
+
+    verifier, challenge = sso.pkce_pair()
+    expected = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+        .rstrip(b"=")
+        .decode()
+    )
+    assert challenge == expected
+    assert 43 <= len(verifier) <= 128
+
+    cfg = {"role_claim": "tag", "role_map": sso.DEFAULT_ROLE_MAP, "default_role": "Member"}
+    assert sso.role_from_claims(cfg, {"tag": "att_hr"}) == "HRAdmin"
+    assert sso.role_from_claims(cfg, {"tag": ["x", "att_supervisor"]}) == "DeptSupervisor"
+    assert sso.role_from_claims(cfg, {}) == "Member"
+    assert sso.department_from_claims({"department": "Sales"}) == "Sales"
+    assert sso.department_from_claims({"groups": ["G1", "G2"]}) == "G1"
+    assert sso.department_from_claims({}) is None

@@ -297,4 +297,17 @@
   "role_HRAdmin": "مدير الموارد البشرية",
   "role_DeptSupervisor": "مشرف القسم",
   "role_PayrollOfficer": "مسؤول الرواتب",
-  "role_Member": "عضو"}
+  "role_Member": "عضو",
+  "sso_login": "الدخول عبر Casdoor SSO",
+  "sso_settings": "إعدادات SSO",
+  "sso_enabled": "مفعّل",
+  "sso_provider": "اسم المزود",
+  "sso_issuer": "عنوان المُصدر (الشبكة المحلية)",
+  "sso_client_id": "معرّف العميل",
+  "sso_client_secret": "سر العميل",
+  "sso_redirect_uri": "عنوان إعادة التوجيه",
+  "sso_role_claim": "حقل الدور",
+  "sso_role_map": "خريطة وسوم الأدوار (JSON)",
+  "sso_default_role": "الدور الافتراضي",
+  "sso_save": "حفظ إعدادات SSO",
+  "sso_callback_hint": "عنوان العودة الذي يُسجَّل في Casdoor"}

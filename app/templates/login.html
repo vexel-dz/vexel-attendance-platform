@@ -10,6 +10,9 @@
       <label>{{ t('password') }}<input type="password" name="password" required autocomplete="current-password"></label>
       <button class="btn btn-primary btn-block">{{ t('sign_in') }}</button>
     </form>
+    {% if sso_enabled %}
+    <p style="margin-top:12px"><a class="btn btn-block" href="/sso/login">{{ t('sso_login') }}</a></p>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

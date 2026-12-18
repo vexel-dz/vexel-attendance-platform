@@ -971,3 +971,5 @@ from routers.api_v1 import router as api_v1_router
 app.include_router(api_v1_router)
 from routers.notifications import router as notifications_router
 app.include_router(notifications_router)
+from routers.sso import router as sso_router
+app.include_router(sso_router)

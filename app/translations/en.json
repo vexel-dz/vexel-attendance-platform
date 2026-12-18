@@ -297,4 +297,17 @@
   "role_HRAdmin": "HR admin",
   "role_DeptSupervisor": "Department supervisor",
   "role_PayrollOfficer": "Payroll officer",
-  "role_Member": "Member"}
+  "role_Member": "Member",
+  "sso_login": "Sign in with Casdoor SSO",
+  "sso_settings": "SSO settings",
+  "sso_enabled": "Enabled",
+  "sso_provider": "Provider name",
+  "sso_issuer": "Issuer URL (LAN)",
+  "sso_client_id": "Client ID",
+  "sso_client_secret": "Client secret",
+  "sso_redirect_uri": "Redirect URI",
+  "sso_role_claim": "Role claim",
+  "sso_role_map": "Role tags mapping (JSON)",
+  "sso_default_role": "Default role",
+  "sso_save": "Save SSO settings",
+  "sso_callback_hint": "Callback URL to register in Casdoor"}
