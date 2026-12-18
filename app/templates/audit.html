@@ -2,6 +2,16 @@
 {% block content %}
 <h1>{{ t('audit_log') }}</h1>
 <div class="card">
+<form method="get" action="/admin/audit" style="margin-bottom:10px">
+  <input type="hidden" name="verify" value="1">
+  <button class="btn">{{ t('verify_chain') }}</button>
+</form>
+{% if chain %}
+<p class="alert {{ 'alert-ok' if chain.ok else 'alert-error' }}">
+  {{ t('chain_ok') if chain.ok else t('chain_tampered') }} - {{ chain.checked }}
+  {% if chain.bad_id %} · id {{ chain.bad_id }}{% endif %}
+</p>
+{% endif %}
 <table class="table">
   <thead><tr><th>{{ t('at') }}</th><th>{{ t('user') }}</th><th>{{ t('action') }}</th><th>{{ t('detail') }}</th></tr></thead>
   <tbody>

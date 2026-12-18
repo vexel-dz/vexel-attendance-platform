@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from database import get_db
-from main import redirect_login, render, require_postmaster
+from main import redirect_login, render, require_postmaster, verify_audit_chain
 from models import AuditLog, Holiday, LeaveRequest, User
 
 router = APIRouter()
@@ -53,7 +53,7 @@ def holiday_remove(holiday_id: int, request: Request, db: Session = Depends(get_
 # Audit log
 # --------------------------------------------------------------------------
 @router.get("/admin/audit", response_class=HTMLResponse)
-def audit_page(request: Request, page: int = 1, db: Session = Depends(get_db)):
+def audit_page(request: Request, page: int = 1, verify: int = 0, db: Session = Depends(get_db)):
     if not require_postmaster(request, db):
         return redirect_login()
     per_page = 100
@@ -71,7 +71,11 @@ def audit_page(request: Request, page: int = 1, db: Session = Depends(get_db)):
         .all()
     )
     users = {u.id: u.email for u in db.execute(select(User)).scalars().all()}
-    return render(request, db, "audit.html", rows=rows, users=users, page=page, pages=pages)
+    chain = None
+    if verify:
+        ok, checked, bad_id = verify_audit_chain(db)
+        chain = {"ok": ok, "checked": checked, "bad_id": bad_id}
+    return render(request, db, "audit.html", rows=rows, users=users, page=page, pages=pages, chain=chain)
 
 
 # --------------------------------------------------------------------------

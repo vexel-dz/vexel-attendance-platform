@@ -74,3 +74,35 @@ def test_shift_aware_overtime():
     )
     assert app_main.late_seconds(row) == 30 * 60
     assert app_main.overtime_seconds(row) == 30 * 60
+
+
+def test_audit_chain_and_tamper_detection():
+    from sqlalchemy import select
+
+    from database import SessionLocal
+    from models import AuditLog
+
+    with SessionLocal() as db:
+        app_main.audit_log(db, None, "chain_test_a", "one")
+        app_main.audit_log(db, None, "chain_test_b", "two")
+        ok, checked, bad = app_main.verify_audit_chain(db)
+        assert ok and bad is None and checked >= 2
+
+        row = db.execute(select(AuditLog).order_by(AuditLog.id.desc()).limit(1)).scalar_one()
+        row.detail = "tampered"
+        db.commit()
+        ok2, _checked2, bad2 = app_main.verify_audit_chain(db)
+        assert not ok2 and bad2 == row.id
+
+
+def test_merkle_root_and_proof():
+    import hashlib
+
+    from services.merkle import merkle_proof, merkle_root, verify_proof
+
+    leaves = [hashlib.sha256(f"leaf-{i}".encode()).hexdigest() for i in range(7)]
+    root = merkle_root(leaves)
+    for i, leaf in enumerate(leaves):
+        assert verify_proof(leaf, merkle_proof(leaves, i), root)
+    assert not verify_proof(leaves[0], merkle_proof(leaves, 1), root)
+    assert merkle_root([]) == "0" * 64

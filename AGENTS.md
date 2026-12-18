@@ -1,5 +1,31 @@
 # AGENTS.md
 
+## Repository layout (fusion)
+
+One repository, one product, two codebases:
+
+- **Root** - the operational FastAPI attendance platform. This is the
+  production base (mail, devices, AD, PDF reports, FR/EN/AR UI).
+- **`web3-platform/`** - the Rust/Axum + React + Anvil enterprise suite. It is
+  the reference implementation for the integrity/enterprise features being
+  merged into the root platform.
+
+Merged into the root platform so far:
+
+- Hash-chained audit log (`audit_log.prev_hash` / `hash`, migration
+  `0011_audit_chain`) with the `/admin/audit?verify=1` chain verifier.
+- Merkle root / proof service (`app/services/merkle.py`) - same algorithm as
+  the Rust implementation, so proofs verify on both sides.
+
+Next merge candidates (from the Rust suite): 5-tier RBAC, Casdoor SSO,
+ERP outbox, localized XLSX export.
+
+## Other agent instructions
+
+A second `AGENTS.md` in `web3-platform/` covers that stack (offline/LAN rules,
+i18n, ports, commands). When working inside `web3-platform/`, follow both.
+
+
 Vexel Soft attendance platform - FastAPI portal + employee web app + Postgres,
 every service in Docker, designed for a LAN with no internet access.
 

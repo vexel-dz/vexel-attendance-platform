@@ -1,6 +1,7 @@
 import base64
 import calendar
 import csv
+import hashlib
 import io
 import json
 import logging
@@ -336,9 +337,61 @@ def on_leave_today(db: Session, employee_id: int) -> bool:
     )
 
 
+GENESIS_HASH = "0" * 64
+
+
+def audit_chain_hash(prev_hash: str, at: str, action: str, detail: str) -> str:
+    payload = f"{prev_hash}|{at}|{action}|{detail}"
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
 def audit_log(db: Session, user: User | None, action: str, detail: str | None = None) -> None:
-    db.add(AuditLog(user_id=user.id if user else None, action=action, detail=detail))
+    """Append one entry to the tamper-evident audit hash chain."""
+    prev = (
+        db.scalar(
+            select(AuditLog.hash)
+            .where(AuditLog.hash.is_not(None))
+            .order_by(AuditLog.id.desc())
+            .limit(1)
+        )
+        or GENESIS_HASH
+    )
+    at = datetime.now()
+    entry = AuditLog(
+        at=at,
+        user_id=user.id if user else None,
+        action=action,
+        detail=detail,
+        prev_hash=prev,
+    )
+    entry.hash = audit_chain_hash(prev, at.isoformat(), action, detail or "")
+    db.add(entry)
     db.commit()
+
+
+def verify_audit_chain(db: Session) -> tuple[bool, int, int | None]:
+    """Recompute the chain; legacy pre-chain rows (hash NULL) are skipped.
+
+    Returns (ok, checked_entries, first_bad_id).
+    """
+    rows = (
+        db.execute(select(AuditLog).where(AuditLog.hash.is_not(None)).order_by(AuditLog.id))
+        .scalars()
+        .all()
+    )
+    if not rows:
+        return True, 0, None
+    prev = rows[0].prev_hash or GENESIS_HASH
+    checked = 0
+    for row in rows:
+        if row.prev_hash != prev:
+            return False, checked, row.id
+        expected = audit_chain_hash(prev, row.at.isoformat(), row.action, row.detail or "")
+        if row.hash != expected:
+            return False, checked, row.id
+        prev = row.hash
+        checked += 1
+    return True, checked, None
 
 
 def notify(db: Session, user_id: int | None, text: str, link: str | None = None) -> None:

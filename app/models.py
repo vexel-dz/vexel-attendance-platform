@@ -126,6 +126,9 @@ class AuditLog(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     action: Mapped[str] = mapped_column(String(50))
     detail: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Hash chain (Web3-suite merge): hash = sha256(prev_hash | at | action | detail)
+    prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
 
 class WebAuthnCredential(Base):

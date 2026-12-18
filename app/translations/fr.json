@@ -289,4 +289,7 @@
   "add": "Ajouter",
   "setup_title": "Configuration initiale",
   "setup_hint": "Créez le compte postmaster (super administrateur).",
-  "email_invalid": "Adresse email invalide."}
+  "email_invalid": "Adresse email invalide.",
+  "verify_chain": "Vérifier la chaîne d'audit",
+  "chain_ok": "Chaîne d'audit vérifiée",
+  "chain_tampered": "CHAÎNE D'AUDIT ALTÉRÉE"}
