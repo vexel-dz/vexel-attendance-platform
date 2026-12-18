@@ -198,3 +198,17 @@ def test_xlsx_writer_valid_zip_rtl_and_escaping():
         assert "A &lt;B&gt; &amp; C" in sheet
         assert "<v>12</v>" in sheet
         assert "صالح" in sheet
+
+
+def test_totp_kiosk_roundtrip_and_window():
+    from services.totp import STEP_SECONDS, code_at, seconds_left, verify
+
+    secret = b"kiosk-shared-secret"
+    now = 1_700_000_000
+    code = code_at(secret, now)
+    assert len(code) == 6
+    assert verify(secret, now, code)
+    assert verify(secret, now + STEP_SECONDS, code)  # one step of skew
+    assert not verify(secret, now + 3 * STEP_SECONDS, code)
+    assert not verify(secret, now, "000000") or code == "000000"
+    assert seconds_left(now) == STEP_SECONDS - now % STEP_SECONDS

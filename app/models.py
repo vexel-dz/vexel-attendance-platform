@@ -87,6 +87,11 @@ class Attendance(Base):
     overtime_status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | approved | rejected
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Break / on-duty tracking (kiosk)
+    break_start: Mapped[time | None] = mapped_column(Time, nullable=True)
+    break_end: Mapped[time | None] = mapped_column(Time, nullable=True)
+    break_seconds: Mapped[int] = mapped_column(default=0)
+    on_duty: Mapped[bool] = mapped_column(Boolean, default=False)
 
     employee: Mapped[Employee] = relationship(back_populates="attendances")
 
@@ -244,4 +249,17 @@ class ErpOutbox(Base):
     last_error: Mapped[str | None] = mapped_column(String(400), nullable=True)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class KioskToken(Base):
+    """Authorized kiosk browser token (only the SHA-256 hash is stored)."""
+
+    __tablename__ = "kiosk_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    label: Mapped[str] = mapped_column(String(60))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

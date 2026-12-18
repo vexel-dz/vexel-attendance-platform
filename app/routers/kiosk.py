@@ -1,5 +1,8 @@
+import hashlib
 import json
-from datetime import datetime
+import os
+import time as _time
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -10,8 +13,9 @@ from auth import verify_password
 from database import get_db
 from face import best_match, face_histogram, threshold as face_threshold
 from main import redirect_login, render, require_postmaster
-from models import Attendance, Employee, FaceSample
+from models import AppSetting, Attendance, Employee, FaceSample, KioskToken
 from services.punch import apply_punch
+from services.totp import STEP_SECONDS, code_at, seconds_left
 
 router = APIRouter()
 
@@ -147,6 +151,138 @@ def kiosk_face(
         "time": stamp.isoformat(),
         "distance": round(distance, 1),
     }
+
+
+# --------------------------------------------------------------------------
+# Kiosk device tokens, rotating TOTP QR, break and on-duty tracking
+# --------------------------------------------------------------------------
+def _kiosk_secret(db: Session) -> bytes:
+    row = db.get(AppSetting, "kiosk_totp_secret")
+    if row is None:
+        value = os.urandom(32).hex()
+        db.add(AppSetting(key="kiosk_totp_secret", value=value))
+        db.commit()
+        return bytes.fromhex(value)
+    return bytes.fromhex(row.value)
+
+
+def kiosk_token_ok(request: Request, db: Session) -> bool:
+    provided = request.headers.get("x-kiosk-token", "")
+    if not provided:
+        return False
+    digest = hashlib.sha256(provided.encode()).hexdigest()
+    row = db.scalar(
+        select(KioskToken).where(KioskToken.token_hash == digest, KioskToken.is_active)
+    )
+    if row is None:
+        return False
+    row.last_seen = datetime.now()
+    db.commit()
+    return True
+
+
+@router.get("/kiosk/qr")
+def kiosk_qr(request: Request, db: Session = Depends(get_db)):
+    """Rotating 15s HMAC-SHA256 TOTP code for the kiosk QR fallback."""
+    if not require_postmaster(request, db):
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    secret = _kiosk_secret(db)
+    now = int(_time.time())
+    return {
+        "code": code_at(secret, now),
+        "seconds_left": seconds_left(now),
+        "period": STEP_SECONDS,
+    }
+
+
+@router.post("/admin/kiosk-tokens")
+def kiosk_token_create(
+    request: Request,
+    label: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    """Create a kiosk token. The raw token is returned exactly once."""
+    admin = require_postmaster(request, db)
+    if not admin:
+        return redirect_login()
+    raw = os.urandom(24).hex()
+    db.add(KioskToken(label=label.strip()[:60], token_hash=hashlib.sha256(raw.encode()).hexdigest()))
+    db.commit()
+    return {"ok": True, "label": label.strip(), "token": raw, "note": "store it in the kiosk browser; it is shown once"}
+
+
+def _open_session(db: Session, employee_code: str) -> Attendance | None:
+    employee = db.scalar(
+        select(Employee).where(Employee.code == employee_code.strip().upper())
+    )
+    if not employee:
+        return None
+    return db.scalar(
+        select(Attendance)
+        .where(
+            Attendance.employee_id == employee.id,
+            Attendance.work_date == date.today(),
+            Attendance.check_in.is_not(None),
+            Attendance.check_out.is_(None),
+        )
+        .order_by(Attendance.id.desc())
+    )
+
+
+@router.post("/kiosk/break/start")
+def kiosk_break_start(
+    request: Request,
+    employee_code: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    if not require_postmaster(request, db):
+        return redirect_login()
+    row = _open_session(db, employee_code)
+    if row is None:
+        return RedirectResponse("/kiosk?err=no_open_session", status_code=303)
+    row.break_start = datetime.now().time().replace(second=0, microsecond=0)
+    db.commit()
+    return RedirectResponse("/kiosk?ok=break_start", status_code=303)
+
+
+@router.post("/kiosk/break/end")
+def kiosk_break_end(
+    request: Request,
+    employee_code: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    if not require_postmaster(request, db):
+        return redirect_login()
+    row = _open_session(db, employee_code)
+    if row is None or row.break_start is None:
+        return RedirectResponse("/kiosk?err=no_break", status_code=303)
+    now = datetime.now()
+    start = datetime.combine(now.date(), row.break_start)
+    if now < start:
+        start -= timedelta(days=1)  # break started before midnight
+    row.break_seconds = (row.break_seconds or 0) + int((now - start).total_seconds())
+    row.break_end = now.time().replace(second=0, microsecond=0)
+    row.break_start = None
+    db.commit()
+    return RedirectResponse("/kiosk?ok=break_end", status_code=303)
+
+
+@router.post("/kiosk/on-duty")
+def kiosk_on_duty(
+    request: Request,
+    employee_code: str = Form(...),
+    on: str = Form("1"),
+    db: Session = Depends(get_db),
+):
+    """Field mission / external visit flag for the open session."""
+    if not require_postmaster(request, db):
+        return redirect_login()
+    row = _open_session(db, employee_code)
+    if row is None:
+        return RedirectResponse("/kiosk?err=no_open_session", status_code=303)
+    row.on_duty = on == "1"
+    db.commit()
+    return RedirectResponse("/kiosk?ok=on_duty", status_code=303)
 
 
 # --------------------------------------------------------------------------
